@@ -5,6 +5,7 @@
 //          Z0±n calidad del tema 0..3 en todas las zonas     a±n   aprobación en la zona
 //          A±n  aprobación general   c±n apoyo del concejo   r±n   riesgo legal
 //          h±n  reputación           $±n presupuesto         i±n   ingreso mensual     v±n votos (campaña)
+//          f±n  fuerza del rival      w±n votos para revocarte
 // Costos en "unidades": cada nivel las convierte a soles con `escala`.
 (function (g) {
   const PERFILES = [
@@ -165,13 +166,14 @@
     ]
   };
 
-  // Campaña: se elige una promesa y luego dos momentos. v = puntos de intención de voto.
+  // Campaña: se elige una promesa y luego vienen dos momentos y el debate. El que dice `viejo` solo se usa en partidas guardadas antes del debate animado.
+  // v = puntos de intención de voto.
   const campana = [
     { id: 'recorrido', n: 'Último mes de campaña', t: 'Tienes tiempo y plata para una sola apuesta.', op: [
       ['Recorrer barrio por barrio', 0, .8, 'v+4', 'v+1', 'La gente te conoce de cerca.', 'Llegas ronco a todos lados.'],
       ['Mitin gigante', 0, .55, 'v+7', 'v-4', 'Plaza llena y buenas fotos.', 'Llueve y sobran sillas.'],
       ['Todo a redes sociales', 0, .5, 'v+7', 'v-3', 'Un video tuyo se vuelve viral.', 'Se vuelve viral, pero de burla.']] },
-    { id: 'debate', n: 'El debate', t: 'Tu rival te ataca en vivo.', op: [
+    { id: 'debate', viejo: true, n: 'El debate', t: 'Tu rival te ataca en vivo.', op: [
       ['Responder con datos', 0, .7, 'v+5', 'v-1', 'Lo dejas sin argumentos.', 'Aburres un poco.'],
       ['Contraatacar', 0, .5, 'v+8', 'v-6', 'El titular es tuyo.', 'Pierdes los papeles.'],
       ['Hablarle a la cámara', 0, .62, 'v+6', 'v-2', 'Conectas con los indecisos.', 'Se nota el libreto.']] },

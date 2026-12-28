@@ -91,6 +91,7 @@
       hayVoz.then(v => { if (!v || !mic.isConnected) return; mic.hidden = false; q('small').hidden = false; boton.classList.add('sec'); boton.textContent = 'Jurar con el botón'; mic.focus(); });
     };
     const pone = () => {
+      SONIDO.toca('fiesta');
       const pleg = pais ? `<g class="doblada"><path d="M98 322h56v30h-56z" fill="${colores[0]}"/><path d="M98 332h56v10h-56z" fill="${colores[1]}"/></g>` : `<g class="doblada"><path d="M112 334L126 388L140 334" fill="none" stroke="${colores[0]}" stroke-width="12" stroke-linejoin="round"/>${disco(126, 402)}</g>`;
       pon(`<div class="escena pone">${sala(s, `<g transform="translate(268 0)"><g class="entra">${persona({ ...quien, brazo: 'entrega', extra: pleg })}</g></g><g transform="translate(452 0)">${jugador(s.gen, { banda: insignia(s) })}</g>`)}<div class="confeti" aria-hidden="true">${confeti()}</div></div>
         <div class="cedula"><h2>${e(s.nombre)}, ${e(cargo())}</h2><p>${pais ? 'Recibes la banda presidencial. El país te mira.' : 'Recibes la medalla de tu comuna. Los vecinos ya hacen cola en tu puerta.'}</p><button class="btn espera" type="button" data-j="ya">Empezar mi mandato</button></div>`, { ya: fin });
@@ -100,5 +101,5 @@
   }
   // El ícono de la pestaña: el alcalde con la banda. Lo escribe herramientas/icono.js
   const icono = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 190"><clipPath id="m"><rect width="190" height="190" rx="42"/></clipPath><g clip-path="url(#m)"><path d="M0 0h190v190H0z" fill="#ffc933"/><g transform="translate(95 -162) scale(1.06)">${jugador('h', { banda: banda(COLORES.peru) })}</g></g></svg>`;
-  g.CEREMONIA = { abre, icono, inauguracion };
+  g.CEREMONIA = { abre, icono, inauguracion, persona, jugador, confeti };
 })(globalThis);

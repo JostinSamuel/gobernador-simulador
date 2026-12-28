@@ -1,5 +1,5 @@
 // node pruebas/simular.js  → juega miles de partidas con cuatro estilos y muestra hasta dónde llegan
-require('../js/distritos.js'); require('../js/contenido.js'); require('../js/motor.js'); const fs = require('fs'), M = MOTOR;
+require('../js/distritos.js'); require('../js/contenido.js'); require('../js/rival.js'); require('../js/motor.js'); const fs = require('fs'), M = MOTOR;
 for (const d of CONTENIDO.DISTRITOS) {
   const c = JSON.parse(fs.readFileSync(`${__dirname}/../datos/${d.fuente}.json`)), L = M.lugares[d.fuente] = {};
   for (const z in c.sitios) { L[z] = {}; for (const k in c.sitios[z]) L[z][k] = c.sitios[z][k].map(x => [x[0], x[1]]); }
@@ -7,10 +7,10 @@ for (const d of CONTENIDO.DISTRITOS) {
 }
 for (const n of CONTENIDO.NIVELES.slice(1)) { M.lugares[n.fuente] = {}; for (const z of n.zonas) M.lugares[n.fuente][z.id] = { sitio: z.s.map(x => [x[0], [x[1], x[2]]]) }; }
 const val = (fx, w) => (fx || '').split(' ').filter(Boolean).reduce((a, x) => { const k = x[0], n = +x.replace(/^[a-zA-Z$][0-3]?(?=[+-])/, ''); return a + n * (w[k] || 0); }, 0);
-const W = { q: .5, z: .5, Z: 4, a: .6, A: 5, c: .5, r: -.7, h: 1, $: 5, i: 90, v: 3 };
+const W = { q: .5, z: .5, Z: 4, a: .6, A: 5, c: .5, r: -.7, h: 1, $: 5, i: 90, v: 3, f: -.4, w: -1 };
 function ev(s, o, pol) { const p = M.prob(s, o, pol); return p * val(o[3], W) + (1 - p) * val(o[4], W) - o[1] * 4; }
 // Lleva la obra al concejo y, si faltan votos, negocia sumando los tratos menos costosos
-const CNT = { votadas: 0, solas: 0, tratos: 0, sin: 0 };
+const CNT = { deb: 0, pts: [], fr: [], votadas: 0, solas: 0, tratos: 0, sin: 0 };
 function construye(s, z, id, modo, estilo) {
   const o = M.obrasEn(s, z).find(x => x.id === id), m = o.modos.find(x => x.id === modo); if (!m.vota) return M.construye(s, z, id, modo);
   const t = {}, ob = { z, dim: o.dim, directa: modo === 'directa' }; let v = M.votos(s, ob, t), g = 0; CNT.votadas++; if (v.pasa) CNT.solas++;
@@ -29,6 +29,8 @@ function juega(estilo, seed, dist) {
       const op = M.defD(s).op.map((o, i) => [o, i]).filter(([o]) => o[1] <= s.p);
       M.decide(s, (estilo === 'azar' || estilo === 'pasivo' ? rnd(op) : estilo === 'corrupto' ? op.slice().sort((a, b) => val(b[0][3], { r: 9, $: 1 }) - val(a[0][3], { r: 9, $: 1 }))[0] : op.slice().sort((a, b) => ev(s, b[0], 1) - ev(s, a[0], 1))[0])[1]);
       if (s.inc) { s.inc.visto = true; const o = M.defA(s).op.map((o, i) => [o, i]).filter(([o]) => o[1] <= s.p); if (estilo !== 'pasivo') M.atiendeAccidente(s, (estilo === 'azar' ? rnd(o) : o.sort((a, b) => ev(s, b[0]) - ev(s, a[0]))[0])[1]); }
+      if (estilo !== 'pasivo' && s.rev && s.rev.fase === 'consulta') M.defiende(s, estilo === 'azar' ? rnd([0, 2]) : 0);
+      if (estilo !== 'pasivo' && s.crit) { const o = RIVALES.RESPUESTAS.map((o, i) => [o, i]).filter(([o]) => o[1] <= s.p); M.responde(s, (estilo === 'azar' ? rnd(o) : o.sort((a, b) => ev(s, b[0], 1) - ev(s, a[0], 1))[0])[1]); }
       if (estilo !== 'pasivo') for (const x of s.buzon) if (x.obra) M.inaugura(s, x.uid);
       let g = 0;
       while (estilo !== 'pasivo' && g++ < 14) {
@@ -40,8 +42,11 @@ function juega(estilo, seed, dist) {
       }
       if (estilo === 'bueno') s.plan = s.p > 6 ? [2, 2, 1] : [1, 1, 1];
       M.termina(s);
-    } else if (s.fase === 'balance') { s.puede ? M.campana(s) : M.retira(s); }
+    } else if (s.fase === 'balance') { CNT.fr.push(s.riv.f); s.puede ? M.campana(s) : M.retira(s); }
     else if (s.fase === 'campana') { s.paso === 0 ? M.prometeCampana(s, 0) : M.juegaCampana(s, (estilo === 'azar' ? rnd([0, 1]) : M.eventoCampana(s).op.map((o, i) => [ev(s, o, 1), i]).sort((a, b) => b[0] - a[0])[0][1])); }
+    else if (s.fase === 'debate') {          // el estilo bueno acierta 3 de cada 4; el pasivo se queda callado
+      const op = s.deb.r[s.deb.i].op, b = op.reduce((m, o, i) => o.v > op[m].v ? i : m, 0); CNT.deb++; if (M.contesta(s, estilo === 'pasivo' ? -1 : estilo !== 'azar' && r() < .75 ? b : Math.floor(r() * 3)).fin) { CNT.pts.push(s.deb.pts); M.cierraDebate(s); }
+    }
     else if (s.fase === 'eleccion') { M.eleccion(s); M.trasEleccion(s); }
   }
   return s;
