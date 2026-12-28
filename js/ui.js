@@ -116,20 +116,25 @@
   function refresca(n) { hud(); pinta(n); guarda(); }
 
   // ---------- inicio ----------
+  // El nombre sale en la cédula, así que es obligatorio: al menos dos letras
+  const errorNombre = () => { const n = cuadro.nombre.trim(); return !n ? 'Escribe tu nombre para empezar.' : (n.match(/\p{L}/gu) || []).length < 2 ? 'Escribe un nombre con al menos dos letras.' : ''; };
+  function avisaNombre(t) { $('falta-nombre').textContent = t; $('nombre').setAttribute('aria-invalid', !!t); }
+  function nombreListo() { const t = errorNombre(); avisaNombre(t); if (t) { $('nombre').focus({ preventScroll: true }); $('nombre').scrollIntoView({ block: 'center' }); } return !t; }
   function inicio() {
     $('juego').classList.add('inicio'); const g = carga();
     pon(`<h1>De alcalde a presidente</h1>
       <div class="escalera">${['Alcaldía de ' + elegido().corto, 'Lima Metropolitana', 'Presidenciales (Perú)'].map((x, i) => `<span class="${i ? '' : 'ya'}">${x}</span>`).join('')}</div>
       ${g && g.fase !== 'fin' ? `<button class="btn sec" data-a="sigue">Continuar como ${e(M.genero(g, M.nivel(g).cargo))}</button>` : ''}
       <h3>Elige tu distrito</h3><div class="distritos" role="group" aria-label="Distrito">${C.DISTRITOS.map(d => `<button type="button" data-d="${d.fuente}" aria-pressed="${d.fuente === cuadro.dist}">${d.corto}</button>`).join('')}</div><p id="resena">${e(elegido().t)}</p>
-      <label class="campo" for="nombre">Tu nombre<input id="nombre" maxlength="22" autocomplete="off" placeholder="Como saldrá en la cédula" value="${e(cuadro.nombre)}"></label>
+      <label class="campo" for="nombre">Tu nombre<input id="nombre" maxlength="22" autocomplete="off" placeholder="Como saldrá en la cédula" value="${e(cuadro.nombre)}" aria-describedby="falta-nombre"><small id="falta-nombre" role="alert"></small></label>
       <div class="perfiles" role="group" aria-label="Perfil">${C.PERFILES.map(p => `<button type="button" data-p="${p.id}" aria-pressed="${p.id === cuadro.perfil}"><b>${p.n}</b>${p.t}</button>`).join('')}</div>
       <div class="pie"><button class="btn" data-a="ya">Empezar campaña</button></div><p class="creditos">${$('credito').innerHTML}</p>`, {
       sigue: () => { s = g; $('juego').classList.remove('inicio'); entra(); },
-      ya: async () => { const N = elegido(); ocupado = true; const ok = await traeDistrito(N); ocupado = false; if (!ok) return sinMapa(N); s = M.nuevo({ dist: N.fuente, nombre: cuadro.nombre.trim() || 'Sin nombre', perfil: cuadro.perfil, seed: Date.now() % 2147483647 }); promesa(); }
+      ya: async () => { if (!nombreListo()) return; const N = elegido(); ocupado = true; const ok = await traeDistrito(N); ocupado = false; if (!ok) return sinMapa(N); s = M.nuevo({ dist: N.fuente, nombre: cuadro.nombre.trim().replace(/\s+/g, ' '), perfil: cuadro.perfil, seed: Date.now() % 2147483647 }); promesa(); }
     });
     panel.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { if (ocupado) return; cuadro.dist = b.dataset.d; panel.querySelectorAll('[data-d]').forEach(c => c.setAttribute('aria-pressed', c === b)); $('resena').textContent = elegido().t; panel.querySelector('.escalera span').textContent = 'Alcaldía de ' + elegido().corto; fondo(); }));
-    $('nombre').addEventListener('input', x => cuadro.nombre = x.target.value);
+    $('nombre').addEventListener('input', x => { cuadro.nombre = x.target.value; if ($('falta-nombre').textContent && !errorNombre()) avisaNombre(''); });
+    $('nombre').addEventListener('keydown', x => { if (x.key === 'Enter' && !x.isComposing) panel.querySelector('[data-a=ya]').click(); });
     panel.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => { cuadro.perfil = b.dataset.p; panel.querySelectorAll('[data-p]').forEach(c => c.setAttribute('aria-pressed', c === b)); }));
   }
   const promesas = () => s.opProm.map((p, i) => `<button class="op" data-a="op" data-v="${i}"><b>Mejorar ${e(p.n)}</b><span class="num">${p.meta}</span><span class="ef gris">Debe llegar a ${p.meta} de 100 antes de que termine tu mandato.</span></button>`).join('');

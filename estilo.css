@@ -178,3 +178,5 @@ em.gana,em.pierde{position:absolute;left:0;top:100%;margin-top:12px;font:400 19p
 .creditos{display:none;font-size:13px;color:var(--suave);text-align:center}.creditos a{color:inherit}@media(max-width:860px){.creditos{display:block}}
 /* ejecución de obras y firmas */
 .ejec{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:var(--arena);border-radius:14px;padding:11px 13px}.ejec b{font-size:20px}.ejec .barra{grid-column:1/-1;position:relative;overflow:visible;background:var(--papel)}.ejec .barra i{border-radius:inherit}.ejec u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--tinta)}.ejec small{grid-column:1/-1;font-size:14px;line-height:1.35;color:var(--suave)}
+/* nombre obligatorio */
+.campo input[aria-invalid=true]{border-color:var(--rojo)}#falta-nombre{color:#a8251e;font-size:15px;font-weight:500}#falta-nombre:empty{display:none}
