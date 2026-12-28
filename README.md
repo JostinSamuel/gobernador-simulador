@@ -1,0 +1,62 @@
+# Simulador de gobernanza
+
+Juego de carrera política sobre el mapa real del Perú. Eliges un distrito de Lima (Chorrillos, San Juan de Lurigancho, Miraflores, Villa El Salvador o Comas), asumes su alcaldía y, si gobiernas bien, postulas a Lima Metropolitana y luego a la presidencia. En pantalla se llama "De alcalde a presidente".
+
+## Cómo se juega
+
+1. **Campaña y juramentación.** Haces una promesa, eliges alcalde o alcaldesa y juras, con tu voz o con un botón. Como alcalde recibes la medalla; en la presidencia, la banda. La ceremonia se repite en cada cargo nuevo.
+2. **Agenda.** Cada semestre hay una decisión obligatoria y varios problemas en el mapa. Antes de elegir ves el costo, la probabilidad y qué puede cambiar. En Lima y la presidencia cada turno dura un año.
+3. **Obras.** Inicias hasta 3 por semestre, o 6 por año en los cargos superiores. No gastan agenda. Las obras grandes van a votación. La pestaña Obras muestra el avance de cada una en porcentaje.
+4. **Concejo municipal y Congreso.** Las votaciones no tienen azar: ves quién vota a favor y en contra, y negocias con los opositores si te faltan votos. Si rompes un compromiso, pierdes apoyo.
+5. **Bandeja de mensajes.** Cuando termina una obra, los vecinos te invitan a inaugurarla. Vas al lugar, cortas la cinta y llueve pica pica. Sube tu aprobación en esa zona.
+6. **Calles.** Hay autos, semáforos, vecinos y accidentes al azar. En la pestaña Lugares puedes visitar parques, mercados y playas. Ahí mismo se apaga el movimiento si el equipo va lento.
+7. **Resumen.** Al terminar cada mandato ves tu popularidad, presupuesto, obras, aciertos y desaciertos, con una tarjeta para copiar como imagen. Con 45% de aprobación y buena reputación puedes postular al siguiente cargo.
+
+La partida se guarda sola en el navegador. No hay servidor ni base de datos.
+
+## Levantarlo
+
+Necesitas Node 18 o superior. No hay nada que instalar.
+
+    npm start
+
+Abre http://localhost:5173. Para usar otro puerto: `node servidor.js 8080`. El visor de mapas (MapLibre) viene en `externo/`; solo las letras se cargan de internet. Abrir `index.html` con doble clic no funciona: el navegador no deja leer los datos del mapa.
+
+Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chrome o Edge, y darle permiso al micrófono. Chrome manda el audio a su propio servicio para convertirlo en texto. Sin eso, el botón hace lo mismo.
+
+## Dónde está cada cosa
+
+| Archivo | Qué contiene |
+| --- | --- |
+| `js/distritos.js` | Los cinco distritos: zonas, problemas, obras y decisiones, comunes y propias. |
+| `js/contenido.js` | Lima, la presidencia, la campaña, los perfiles y las bancadas. |
+| `js/motor.js` | Las reglas. No toca la pantalla. Ahí está también la votación del concejo y del Congreso (`votos`). |
+| `js/mapa.js` | El dibujo del mapa. |
+| `js/vida.js` | Vehículos, semáforos, personas, árboles y accidentes en 3D sobre el mapa. |
+| `js/ceremonia.js` | La juramentación al asumir cada cargo y las inauguraciones. |
+| `js/resumen.js` | El resumen de cada mandato y las tarjetas para copiar como imagen. |
+| `js/ui.js` | Las pantallas. |
+| `estilo.css` | Colores, tamaños y animaciones. |
+| `icono.svg`, `icono.png` | El ícono de la pestaña. `node herramientas/icono.js` vuelve a dibujar el SVG. |
+| `servidor.js` | El servidor local de `npm start`. |
+| `datos/` | Mapas ya procesados. |
+| `herramientas/` | Scripts de Python que generaron `datos/` desde Overture Maps. |
+| `pruebas/simular.js` | Juega miles de partidas para medir la dificultad: `npm run simular`, o `node pruebas/simular.js comas` para un solo distrito. |
+
+## Gestión detallada (pendiente)
+
+Las reglas ya se calculan por mes. En `js/motor.js`, `MODOS.detallada` define turnos de un mes. Falta escribir más problemas y decisiones para llenar 48 meses y poner el selector de modo en el inicio.
+
+## Qué es real y qué no
+
+- Reales: calles, edificios, parques, playas y límites distritales y regionales. La altura de casi todos los edificios es estimada.
+- Reales también: la ubicación de los semáforos. Sus tiempos, el tránsito, las personas y los árboles son simulados.
+- Reales también: el número de regidores de cada concejo, que la lista ganadora recibe al menos la mitad más uno y que el alcalde solo vota para desempatar.
+- Simplificados: el concejo real aprueba el presupuesto y sus cambios, no cada obra. En la presidencia votan solo los 130 diputados, sin el Senado.
+- Real: el alcalde recibe una medalla al jurar, y la banda queda para la presidencia. Los colores de la cinta de cada medalla son inventados.
+- Aproximados: los límites de las zonas dentro de cada distrito y las poblaciones usadas para ponderar votos.
+- En los distritos con más de 50 mil edificios se unieron las casas pegadas para que el mapa sea ligero.
+- Inspirados en noticias: los temas propios de cada distrito, como la extorsión en San Juan de Lurigancho o el colapso del desagüe de 2026 en Villa El Salvador. Los sucesos concretos del juego y sus lugares son inventados.
+- Inventados: bancadas, puntajes de cada zona, montos del presupuesto, personajes y probabilidades.
+
+Datos de mapa: © colaboradores de OpenStreetMap y Overture Maps Foundation (ODbL). Relieve: Terrain Tiles en AWS.

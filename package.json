@@ -1,0 +1,8 @@
+{
+  "name": "gobernanza-simulador",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Simulador de carrera política sobre mapas reales del Perú",
+  "scripts": { "start": "node servidor.js", "simular": "node pruebas/simular.js" },
+  "engines": { "node": ">=18" }
+}
