@@ -122,7 +122,7 @@
   function nombreListo() { const t = errorNombre(); avisaNombre(t); if (t) { $('nombre').focus({ preventScroll: true }); $('nombre').scrollIntoView({ block: 'center' }); } return !t; }
   function inicio() {
     $('juego').classList.add('inicio'); const g = carga();
-    pon(`<h1>De alcalde a presidente</h1>
+    pon(`<h1>GobiernaPe</h1><p class="lema">De alcalde a presidente</p>
       <div class="escalera">${['Alcaldía de ' + elegido().corto, 'Lima Metropolitana', 'Presidenciales (Perú)'].map((x, i) => `<span class="${i ? '' : 'ya'}">${x}</span>`).join('')}</div>
       ${g && g.fase !== 'fin' ? `<button class="btn sec" data-a="sigue">Continuar como ${e(M.genero(g, M.nivel(g).cargo))}</button>` : ''}
       <h3>Elige tu distrito</h3><div class="distritos" role="group" aria-label="Distrito">${C.DISTRITOS.map(d => `<button type="button" data-d="${d.fuente}" aria-pressed="${d.fuente === cuadro.dist}">${d.corto}</button>`).join('')}</div><p id="resena">${e(elegido().t)}</p>

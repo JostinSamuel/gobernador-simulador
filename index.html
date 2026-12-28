@@ -1,7 +1,13 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>De alcalde a presidente</title>
-<meta name="claude:search" content="Juego de gestión y carrera política sobre el mapa real de cinco distritos de Lima (Chorrillos, San Juan de Lurigancho, Miraflores, Villa El Salvador y Comas), con edificios en 3D. Atiendes problemas, construyes obras y tomas decisiones con probabilidades visibles; si gobiernas bien postulas a Lima y luego a la presidencia del Perú. Simulador de alcalde, parecido a MuniSim y a Copero.">
+<title>GobiernaPe: de alcalde a presidente</title>
+<meta name="claude:search" content="GobiernaPe. Juego de gestión y carrera política sobre el mapa real de cinco distritos de Lima (Chorrillos, San Juan de Lurigancho, Miraflores, Villa El Salvador y Comas), con edificios en 3D. Atiendes problemas, construyes obras y tomas decisiones con probabilidades visibles; si gobiernas bien postulas a Lima y luego a la presidencia del Perú. Simulador de alcalde, parecido a MuniSim y a Copero.">
+<!-- Vista previa al compartir el enlace. Si cambia la dirección del juego, cámbiala aquí: tiene que ser completa. -->
+<meta name="description" content="Gobierna tu distrito sobre el mapa real de Lima: haz obras, enfrenta a tu rival y llega a la presidencia del Perú.">
+<meta property="og:type" content="website"><meta property="og:locale" content="es_PE"><meta property="og:site_name" content="GobiernaPe">
+<meta property="og:url" content="https://gobiernape.vercel.app/"><meta property="og:title" content="GobiernaPe: de alcalde a presidente"><meta property="og:description" content="Gobierna tu distrito sobre el mapa real de Lima: haz obras, enfrenta a tu rival y llega a la presidencia del Perú.">
+<meta property="og:image" content="https://gobiernape.vercel.app/compartir.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Tarjeta del juego GobiernaPe, con un alcalde de banda presidencial y el mapa de Chorrillos">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="GobiernaPe: de alcalde a presidente"><meta name="twitter:description" content="Gobierna tu distrito sobre el mapa real de Lima: haz obras, enfrenta a tu rival y llega a la presidencia del Perú."><meta name="twitter:image" content="https://gobiernape.vercel.app/compartir.jpg"><meta name="twitter:image:alt" content="Tarjeta del juego GobiernaPe, con un alcalde de banda presidencial y el mapa de Chorrillos">
 <link rel="icon" type="image/svg+xml" href="icono.svg"><link rel="icon" type="image/png" sizes="192x192" href="icono.png"><link rel="apple-touch-icon" href="icono.png">
 <link rel="stylesheet" href="externo/maplibre-gl.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;500;700&display=swap">
@@ -11,7 +17,7 @@
   <div id="mapa" aria-label="Mapa"></div>
   <header id="hud" hidden></header>
   <nav id="capas" class="scroll" aria-label="Qué muestra el mapa" hidden></nav>
-  <section id="panel" aria-live="polite"><h1>De alcalde a presidente</h1><p>Cargando el mapa…</p></section>
+  <section id="panel" aria-live="polite"><h1>GobiernaPe</h1><p class="lema">De alcalde a presidente</p><p>Cargando el mapa…</p></section>
   <p id="credito">Mapa: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> y <a href="https://overturemaps.org">Overture Maps</a>. Personajes y cifras de ficción.</p>
 </main>
 <script src="externo/maplibre-gl.js"></script>

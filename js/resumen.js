@@ -67,7 +67,7 @@
       const q = 60 + i * 485; caja(k, q, 912, 475, 268, 26, X.papel); txt(k, t, q + 26, 960, 36, col, { titulo: true }); let y = 1003; if (!l.length) parrafo(k, no, q + 26, y, 27, X.tinta, 425, 32); for (const n of l.slice(0, 3)) { if (y > 1160) break; k.fillStyle = col; k.beginPath(); k.arc(q + 33, y - 9, 7, 0, 7); k.fill(); y = parrafo(k, n[0], q + 54, y, 26, X.tinta, 398, 30, 2) + 10; }
     });
     // cierre
-    txt(k, d.estilo[0], 60, 1258, 58, X.sol, { titulo: true, ancho: 600 }); txt(k, x.cumplida ? 'Cumplió su promesa' : 'No cumplió su promesa', 62, 1302, 30, '#fff', { peso: 500 }); txt(k, M.genero({ gen }, 'De alcalde a presidente'), 1020, 1302, 30, claro, { peso: 500, al: 'right' }); return c;
+    txt(k, d.estilo[0], 60, 1258, 58, X.sol, { titulo: true, ancho: 600 }); txt(k, x.cumplida ? 'Cumplió su promesa' : 'No cumplió su promesa', 62, 1302, 30, '#fff', { peso: 500 }); txt(k, 'GobiernaPe', 1020, 1302, 30, claro, { peso: 500, al: 'right' }); return c;
   }
   async function tarjetaCarrera(s, frase) {
     await letras(); const [c, k] = lienzo(X.tinta); txt(k, s.nombre, 60, 128, 92, '#fff', { titulo: true, ancho: 960 }); parrafo(k, frase + '.', 62, 182, 38, '#cfe3e6', 950, 46, 2);
@@ -78,7 +78,7 @@
       txt(k, t.aprob + '%', 985, y + 160, 140, X.sol, { titulo: true, al: 'right' }); txt(k, 'aprobación', 985, y + 206, 30, '#fff', { al: 'right' }); y += h;
     }
     for (let i = n; i < 3; i++) { k.setLineDash([14, 12]); k.strokeStyle = '#5b7b83'; k.lineWidth = 4; k.beginPath(); k.roundRect(62, y + 2, 956, h - 28, 34); k.stroke(); k.setLineDash([]); txt(k, C.NIVELES[i].corto === 'Perú' ? 'Presidenciales (Perú)' : C.NIVELES[i].corto, 100, y + 130, 48, '#7f9da4', { titulo: true }); txt(k, 'No llegó esta vez', 100, y + 180, 32, '#7f9da4'); y += h; }
-    txt(k, `${cuenta(tot[0], 'obra', 'obras')}, ${cuenta(tot[1], 'problema', 'problemas')}, ${cuenta(tot[2], 'promesa cumplida', 'promesas cumplidas')}`, 60, 1230, 40, X.sol, { titulo: true, ancho: 960 }); txt(k, M.genero(s, 'De alcalde a presidente'), 60, 1290, 32, '#cfe3e6', { peso: 500 }); return c;
+    txt(k, `${cuenta(tot[0], 'obra', 'obras')}, ${cuenta(tot[1], 'problema', 'problemas')}, ${cuenta(tot[2], 'promesa cumplida', 'promesas cumplidas')}`, 60, 1230, 40, X.sol, { titulo: true, ancho: 960 }); txt(k, 'GobiernaPe', 60, 1290, 32, '#cfe3e6', { peso: 500 }); return c;
   }
 
   // ---------- copiar y descargar ----------

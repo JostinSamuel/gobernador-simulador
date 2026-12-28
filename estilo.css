@@ -180,3 +180,5 @@ em.gana,em.pierde{position:absolute;left:0;top:100%;margin-top:12px;font:400 19p
 .ejec{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:var(--arena);border-radius:14px;padding:11px 13px}.ejec b{font-size:20px}.ejec .barra{grid-column:1/-1;position:relative;overflow:visible;background:var(--papel)}.ejec .barra i{border-radius:inherit}.ejec u{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;border-radius:2px;background:var(--tinta)}.ejec small{grid-column:1/-1;font-size:14px;line-height:1.35;color:var(--suave)}
 /* nombre obligatorio */
 .campo input[aria-invalid=true]{border-color:var(--rojo)}#falta-nombre{color:#a8251e;font-size:15px;font-weight:500}#falta-nombre:empty{display:none}
+/* subtítulo del juego */
+.lema{margin:-10px 0 0;font:400 20px/1.1 "Lilita One",Rubik,system-ui,sans-serif;color:var(--rojo)}

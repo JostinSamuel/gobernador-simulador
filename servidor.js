@@ -1,7 +1,7 @@
 // Servidor local sin dependencias. Uso: npm start  (o: node servidor.js 8080)
 const http = require('http'), fs = require('fs'), path = require('path');
 const puerto = Number(process.argv[2] || process.env.PORT || 5173), raiz = __dirname;
-const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const tipos = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg' };
 http.createServer((q, r) => {
   let ruta; try { ruta = decodeURIComponent(q.url.split('?')[0]); } catch { r.writeHead(400); return r.end(); }
   const f = path.join(raiz, ruta === '/' ? 'index.html' : ruta);

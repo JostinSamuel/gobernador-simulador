@@ -1,6 +1,8 @@
-# Simulador de gobernanza
+# GobiernaPe
 
-Juego de carrera política sobre el mapa real del Perú. Eliges un distrito de Lima (Chorrillos, San Juan de Lurigancho, Miraflores, Villa El Salvador o Comas), asumes su alcaldía y, si gobiernas bien, postulas a Lima Metropolitana y luego a la presidencia. En pantalla se llama "De alcalde a presidente".
+De alcalde a presidente.
+
+Juego de carrera política sobre el mapa real del Perú. Eliges un distrito de Lima (Chorrillos, San Juan de Lurigancho, Miraflores, Villa El Salvador o Comas), asumes su alcaldía y, si gobiernas bien, postulas a Lima Metropolitana y luego a la presidencia.
 
 ## Cómo se juega
 
@@ -45,6 +47,7 @@ Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chr
 | `js/ui.js` | Las pantallas. |
 | `estilo.css` | Colores, tamaños y animaciones. |
 | `icono.svg`, `icono.png` | El ícono de la pestaña. `node herramientas/icono.js` vuelve a dibujar el SVG. |
+| `compartir.jpg` | La imagen que sale al compartir el enlace. El título, la descripción y la dirección están al inicio de `index.html`. |
 | `servidor.js` | El servidor local de `npm start`. |
 | `datos/` | Mapas ya procesados. |
 | `herramientas/` | Scripts de Python que generaron `datos/` desde Overture Maps. |
