@@ -1,6 +1,6 @@
 // Contenido del juego. Aquí están los cargos superiores, la campaña y los perfiles; los distritos están en distritos.js y las reglas están en motor.js.
 //
-// Opción: [texto, costo, probabilidad, efectos si sale bien, efectos si sale mal, texto bien, texto mal]
+// Opción: [texto, costo, facilidad (1 = siempre sale bien; ver causas.js), efectos si sale bien, efectos si sale mal, texto bien, texto mal]
 // Efectos: q±n  calidad del tema del problema en la zona     z0±n  calidad del tema 0..3 en la zona
 //          Z0±n calidad del tema 0..3 en todas las zonas     a±n   aprobación en la zona
 //          A±n  aprobación general   c±n apoyo del concejo   r±n   riesgo legal
@@ -12,7 +12,7 @@
     { id: 'tecnico', n: 'Perfil técnico', t: 'Tus licitaciones casi nunca se atrasan.' },
     { id: 'dirigente', n: 'Dirigencia vecinal', t: 'Empiezas con más aprobación en los barrios.' },
     { id: 'empresario', n: 'Empresa propia', t: 'Más ingresos, pero te miran con lupa.' },
-    { id: 'comunicador', n: 'Medios y redes', t: 'Mejores probabilidades en cada decisión política.' }
+    { id: 'comunicador', n: 'Medios y redes', t: 'Convences con menos apoyo en cada decisión política.' }
   ];
 
   // Bancadas del concejo (o del Congreso). Los nombres son inventados. n: nombre en el distrito, en Lima y en el país.

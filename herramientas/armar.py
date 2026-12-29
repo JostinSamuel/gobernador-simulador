@@ -7,7 +7,7 @@ from shapely.prepared import prep
 from shapely.strtree import STRtree
 from shapely import make_valid
 I,OUT=sys.argv[1:3]; OUT=OUT.rstrip('/')+'/'
-Mt=json.load(open(I+'/meta.json')); A=json.load(open('anclas.json'))[I]; ORD=list(A)
+Mt=json.load(open(I+'/meta.json')); A=json.load(open('anclas.json'))[I]; UMBRAL={'cieneguilla':90,'pachacamac':120,'carabayllo':120,'ancon':120,'chaclacayo':120,'lurigancho':120,'puntahermosa':120,'puntanegra':60,'pucusana':90,'santamaria':25,'sanbartolo':90,'lurin':120}.get(I,350); ALTOS={'miraflores','sanisidro','jesusmaria','lince','magdalena','sanborja','pueblolibre','barranco','surquillo','sanmiguel'}; ORD=list(A)
 L=lambda t:json.load(open(f'{I}/{t}.json')); nm=lambda r:(r.get('names') or {}).get('primary')
 D=[shape(r['geometry']) for r in L('division_area') if nm(r)==Mt['n'] and r['subtype']=='locality' and r['class']=='land'][0]
 W,S_,E,N=D.bounds; pad=.004; view=box(W-pad,S_-pad,E+pad,N+pad)
@@ -36,7 +36,7 @@ for b in bl:
   n=len(tr.query(b,predicate='contains')); km=b.area*1.21e4
   if km>.12 and n/km<1500:   # manzana enorme: partir por barrio; si casi no hay casas, es cerro
     dens=n/km
-    if dens<350 and km>.3: Z['morro'].append(b); continue
+    if dens<UMBRAL and km>.3: Z['morro'].append(b); continue
     for k in V:
       x=V[k].intersection(b)
       if x.area>0: Z[k].append(x)
@@ -79,7 +79,7 @@ for c,n,g in seg:
   if k==5 and g.length<.0012 or k==6 and c!='steps': continue
   s=g.simplify(e).intersection(view)
   for x in (s.geoms if hasattr(s,'geoms') else [s]):
-    if x.geom_type=='LineString': br[(k,i)].append(x)
+    if x.geom_type=='LineString' and not x.is_empty: br[(k,i)].append(x)
   if n and i and k in(1,2,3,4,0):
     z=zn(g.interpolate(.5,normalized=True))
     if z and z!='morro': av[(z,n)].append((k,g))
@@ -135,6 +135,12 @@ def uniq(v,m):
     if x[1] in s and x[1]!='Parque de barrio': continue
     s.add(x[1]);o.append(list(x[1:]))
   return o[:m]
+# una zona chica o sin nombres en el mapa se queda con sus calles más largas, para que siempre haya dónde ubicar un problema
+for z in ORD:
+  if S[z]['via']: continue
+  v=sorted(((sum(b.length for _,b in w),n,w) for (y,n),w in av.items() if y==z),key=lambda x:-x[0])[:5]
+  for l,n,w in v:
+    big=max((b for _,b in w),key=lambda a:a.length); S[z]['via'].append((l,n,R(big.interpolate(.5,normalized=True)),[rg(b.simplify(.00002))['coordinates'] for _,b in w]))
 M['sitios']={z:{k:uniq(v,7 if k in('via','parque') else 5) for k,v in S[z].items()} for z in ORD}
 # relieve
 x0,x1,y0,y1=Mt['t']
@@ -162,15 +168,15 @@ for g,c,h,f,z in q:
   a=g.area*1.21e10; s=g.simplify(.00002 if len(q)<30000 else .00004); co=list(s.exterior.coords)[:-1]
   if not 3<=len(co)<=(8 if len(B)<=50000 else 14): co=list((g.minimum_rotated_rectangle if len(B)<=50000 else s.convex_hull.simplify(.00003)).exterior.coords)[:-1]
   p=[(round((x-OX)*1e5),round((y-OY)*1e5)) for x,y in co]
-  if I=='miraflores' and not h and not f: h=float(rng.choice([6,9,15,18,24,36] if a>250 else [6,6,9,12]))
+  if I in ALTOS and not h and not f: h=float(rng.choice([6,9,15,18,24,36] if a>250 else [6,6,9,12]))
   hh=h or (f or 0)*3 or float(rng.choice([3,3,6,6,9,12] if a<400 else [6,8,10,12]))
-  if a>2500 and not h and I!='miraflores': hh=8
+  if a>2500 and not h and I not in ALTOS: hh=8
   row=[ZL.index(z),round(hh),*p[0]]
   for u,w in zip(p,p[1:]): row+=[w[0]-u[0],w[1]-u[1]]
   rows.append(row)
 open(OUT+I+'-edificios.json','w').write('['+',\n'.join(json.dumps(r,separators=(',',':')) for r in rows)+']')
-xs=[c for k in ORD for c in cnt[k]]; xa=np.array(xs); lo=np.percentile(xa,1,axis=0);hi=np.percentile(xa,99,axis=0)
-M['meta']={'orden':ZL,'origen':[OX,OY],'edificios':f'datos/{I}-edificios.json','relieve':f'datos/{I}-relieve.webp','cajaRelieve':[round(lon(x0),6),round(lat(y1+1),6),round(lon(x1+1),6),round(lat(y0),6)],'caja':[[round(float(lo[0]),4),round(float(lo[1]),4)],[round(float(hi[0]),4),round(float(hi[1]),4)]]}
+xs=[c for k in ORD for c in cnt[k]]; xa=np.array(xs); pc=3 if D.area*1.21e4>100 else 1; lo=np.percentile(xa,pc,axis=0);hi=np.percentile(xa,100-pc,axis=0)
+M['meta']={'orden':ZL,'origen':[OX,OY],'edificios':f'datos/{I}-edificios.json','relieve':f'datos/{I}-relieve.webp','cajaRelieve':[round(lon(x0),6),round(lat(y1+1),6),round(lon(x1+1),6),round(lat(y0),6)],'caja':[[round(float(lo[0]),4),round(float(lo[1]),4)],[round(float(hi[0]),4),round(float(hi[1]),4)]],'giro':[-20,-20],'zoom':0 if hi[1]-lo[1]>(hi[0]-lo[0])*1.1 else .15}
 json.dump(M,open(OUT+I+'.json','w'),ensure_ascii=False,separators=(',',':'))
 print(I,'bloques',len(rows),{k:len(v) for k,v in cnt.items()},M['meta']['caja'],[os.path.getsize(OUT+I+s)//1000 for s in('.json','-edificios.json','-relieve.webp')])
 for z in ORD: print('  ',z,{k:[x[0] for x in v][:7] for k,v in M['sitios'][z].items()})

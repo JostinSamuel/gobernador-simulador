@@ -55,9 +55,9 @@
         ['Brigada de padres con chalecos', .1, .65, 'q+7 a+6', 'a-3', 'Se turnan y lo cumplen.', 'Se cansan en un mes.']], no: 'q-5 a-6' }
     ],
     decisiones: [
-      { id: 'gerentes', n: 'Tu equipo de gerentes', t: 'Varios regidores piden gerencias para su gente.', op: [
+      { id: 'gerentes', n: 'Dos jefaturas vacantes', t: 'Varios regidores piden esos puestos para su gente.', op: [
         ['Concurso por méritos', 0, .75, 'h+5 i+.1 c-10', 'c-16', 'Entran buenos perfiles y se nota.', 'El concejo te lo cobra en cada sesión.'],
-        ['Repartir dos gerencias', 0, .8, 'c+16 h-4', 'c+6 h-8 r+8', 'Tienes mayoría cómoda.', 'Un gerente resulta sin título.'],
+        ['Repartir las dos jefaturas', 0, .8, 'c+16 h-4', 'c+6 h-8 r+8', 'Tienes mayoría cómoda.', 'Un jefe resulta sin título.'],
         ['Mitad y mitad', 0, .85, 'c+6', 'c-3 h-3', 'Nadie feliz, todos tranquilos.', 'Los dos bandos se quejan.']] },
       { id: 'arbitrios', n: 'Arbitrios impagos', t: 'Más de la mitad de los vecinos debe arbitrios y falta plata para operar.', op: [
         ['Amnistía de intereses', 0, .82, '$+2.2 A+2', '$+.8', 'Hay colas para pagar.', 'Pagan pocos: esperan la próxima amnistía.'],
@@ -418,5 +418,6 @@
     ]
   });
 
+  g.creaDistrito = distrito;   // lo usa distritos-lima.js
   g.DISTRITOS = [chorrillos, sjl, miraflores, ves, comas];
 })(globalThis);

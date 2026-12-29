@@ -1,5 +1,5 @@
-// node pruebas/simular.js  → juega miles de partidas con cuatro estilos y muestra hasta dónde llegan
-require('../js/distritos.js'); require('../js/contenido.js'); require('../js/rival.js'); require('../js/motor.js'); const fs = require('fs'), M = MOTOR;
+// node pruebas/simular.js  → juega miles de partidas con cinco estilos y muestra hasta dónde llegan
+require('../js/distritos.js'); require('../js/distritos-lima.js'); require('../js/contenido.js'); require('../js/rival.js'); require('../js/causas.js'); require('../js/gerentes.js'); require('../js/motor.js'); const fs = require('fs'), M = MOTOR;
 for (const d of CONTENIDO.DISTRITOS) {
   const c = JSON.parse(fs.readFileSync(`${__dirname}/../datos/${d.fuente}.json`)), L = M.lugares[d.fuente] = {};
   for (const z in c.sitios) { L[z] = {}; for (const k in c.sitios[z]) L[z][k] = c.sitios[z][k].map(x => [x[0], x[1]]); }
@@ -8,7 +8,8 @@ for (const d of CONTENIDO.DISTRITOS) {
 for (const n of CONTENIDO.NIVELES.slice(1)) { M.lugares[n.fuente] = {}; for (const z of n.zonas) M.lugares[n.fuente][z.id] = { sitio: z.s.map(x => [x[0], [x[1], x[2]]]) }; }
 const val = (fx, w) => (fx || '').split(' ').filter(Boolean).reduce((a, x) => { const k = x[0], n = +x.replace(/^[a-zA-Z$][0-3]?(?=[+-])/, ''); return a + n * (w[k] || 0); }, 0);
 const W = { q: .5, z: .5, Z: 4, a: .6, A: 5, c: .5, r: -.7, h: 1, $: 5, i: 90, v: 3, f: -.4, w: -1 };
-function ev(s, o, pol) { const p = M.prob(s, o, pol); return p * val(o[3], W) + (1 - p) * val(o[4], W) - o[1] * 4; }
+// Valora una opción como la ve el jugador: sabe si le falta algo, y duda si aún no conoce a su gerente
+function ev(s, o, pol, z, dim) { const v = M.pinta(M.causas(s, o, z, dim, pol)), p = { si: 1, no: 0, duda: .5, suerte: o[2] }[v]; return p * val(o[3], W) + (1 - p) * val(o[4], W) - o[1] * 4; }
 // Lleva la obra al concejo y, si faltan votos, negocia sumando los tratos menos costosos
 const CNT = { deb: 0, pts: [], fr: [], votadas: 0, solas: 0, tratos: 0, sin: 0 };
 function construye(s, z, id, modo, estilo) {
@@ -23,12 +24,15 @@ function construye(s, z, id, modo, estilo) {
 let M_r = Math.random; const peso = ([, x, k]) => (x.c * 4 - val(x.fx, W) + (x.compromiso ? 3 : 0) + (x.demora ? 3 : 0) + .5) / k;
 function juega(estilo, seed, dist) {
   const s = M.nuevo({ dist, nombre: 'x', perfil: CONTENIDO.PERFILES[seed % 4].id, seed }); let r = Math.random; const rnd = a => a[Math.floor(r() * a.length)];
-  M.empieza(s, 0); let guard = 0;
+  const normal = estilo === 'normal'; M.empieza(s, 0); let guard = 0;
   while (s.fase !== 'fin' && guard++ < 200) {
+    if (normal) estilo = r() < .6 ? 'bueno' : 'azar';          // acierta 6 de cada 10 turnos y en el resto elige cualquier cosa
     if (s.fase === 'gestion') {
+      for (let i; (i = M.falta(s)) >= 0;) { const l = M.candidatos(s, i); M.nombra(s, i, estilo === 'bueno' ? (M.rango(l[0])[0] > 60 || s.con > 45 ? 0 : 1) : estilo === 'corrupto' ? 2 : Math.floor(r() * 3)); }
+      if (estilo === 'bueno') s.ger.forEach((y, i) => { if (y.sabe && y.def && y.def !== 'lento' && s.p > 3 && s.t < M.turnos(s) - 2 && M.despide(s, i)) M.nombra(s, i, (M.candidatos(s, i), 0)); });
       const op = M.defD(s).op.map((o, i) => [o, i]).filter(([o]) => o[1] <= s.p);
       M.decide(s, (estilo === 'azar' || estilo === 'pasivo' ? rnd(op) : estilo === 'corrupto' ? op.slice().sort((a, b) => val(b[0][3], { r: 9, $: 1 }) - val(a[0][3], { r: 9, $: 1 }))[0] : op.slice().sort((a, b) => ev(s, b[0], 1) - ev(s, a[0], 1))[0])[1]);
-      if (s.inc) { s.inc.visto = true; const o = M.defA(s).op.map((o, i) => [o, i]).filter(([o]) => o[1] <= s.p); if (estilo !== 'pasivo') M.atiendeAccidente(s, (estilo === 'azar' ? rnd(o) : o.sort((a, b) => ev(s, b[0]) - ev(s, a[0]))[0])[1]); }
+      if (s.inc) { s.inc.visto = true; const o = M.defA(s).op.map((o, i) => [o, i]).filter(([o]) => o[1] <= s.p); if (estilo !== 'pasivo') M.atiendeAccidente(s, (estilo === 'azar' ? rnd(o) : o.sort((a, b) => ev(s, b[0], 0, s.inc.z, 2) - ev(s, a[0], 0, s.inc.z, 2))[0])[1]); }
       if (estilo !== 'pasivo' && s.rev && s.rev.fase === 'consulta') M.defiende(s, estilo === 'azar' ? rnd([0, 2]) : 0);
       if (estilo !== 'pasivo' && s.crit) { const o = RIVALES.RESPUESTAS.map((o, i) => [o, i]).filter(([o]) => o[1] <= s.p); M.responde(s, (estilo === 'azar' ? rnd(o) : o.sort((a, b) => ev(s, b[0], 1) - ev(s, a[0], 1))[0])[1]); }
       if (estilo !== 'pasivo') for (const x of s.buzon) if (x.obra) M.inaugura(s, x.uid);
@@ -37,10 +41,10 @@ function juega(estilo, seed, dist) {
         const ab = s.prob.filter(p => !p.hecho && !p.x); if (!ab.length && !s.libres) break; const zs = s.zonas.slice().sort((a, b) => (a.id === s.promesa.z ? -1 : 0) || a.a - b.a);
         const obra = !s.libres || s.obras.some(o => o.z === s.promesa.z && o.dim === s.promesa.dim) ? null : M.obrasEn(s, s.promesa.z).find(o => o.dim === s.promesa.dim && o.modos[0].c <= s.p);
         if (estilo !== 'azar' && obra && r() < .8) { construye(s, s.promesa.z, obra.id, estilo === 'corrupto' ? 'directa' : 'licitacion', estilo); continue; }
-        if (ab.length) { const p = rnd(ab), o = M.defP(s, p).op.map((o, i) => [o, i]).filter(([o]) => o[1] <= s.p); if (!o.length) { p.x = 1; continue; } M.atiende(s, p.uid, (estilo === 'azar' ? rnd(o) : o.sort((a, b) => ev(s, b[0]) - ev(s, a[0]))[0])[1]); }
+        if (ab.length) { const p = rnd(ab), o = M.defP(s, p).op.map((o, i) => [o, i]).filter(([o]) => o[1] <= s.p); if (!o.length) { p.x = 1; continue; } M.atiende(s, p.uid, (estilo === 'azar' ? rnd(o) : o.sort((a, b) => ev(s, b[0], 0, p.z, p.dim) - ev(s, a[0], 0, p.z, p.dim))[0])[1]); }
         else if (s.libres) { const z = estilo === 'azar' ? rnd(s.zonas) : zs[Math.floor(r() * 3)], a = M.obrasEn(s, z.id).filter(o => o.modos[0].c <= s.p); if (a.length) construye(s, z.id, rnd(a).id, estilo === 'corrupto' ? 'directa' : 'licitacion', estilo); }
       }
-      if (estilo === 'bueno') s.plan = s.p > 6 ? [2, 2, 1] : [1, 1, 1];
+      if (estilo === 'bueno') (s.p > 6 ? [2, 2, 1] : [1, 1, 1]).forEach((v, i) => M.gasta(s, i, v));
       M.termina(s);
     } else if (s.fase === 'balance') { CNT.fr.push(s.riv.f); s.puede ? M.campana(s) : M.retira(s); }
     else if (s.fase === 'campana') { s.paso === 0 ? M.prometeCampana(s, 0) : M.juegaCampana(s, (estilo === 'azar' ? rnd([0, 1]) : M.eventoCampana(s).op.map((o, i) => [ev(s, o, 1), i]).sort((a, b) => b[0] - a[0])[0][1])); }
@@ -51,8 +55,8 @@ function juega(estilo, seed, dist) {
   }
   return s;
 }
-if (require.main === module) for (const d of process.argv[2] ? [process.argv[2]] : CONTENIDO.DISTRITOS.map(d => d.fuente)) for (const e of ['bueno', 'azar', 'corrupto', 'pasivo']) {
-  if (e === 'bueno') console.log('\n' + d); const N = 1500, niv = [0, 0, 0], mot = {}; const ap = [0, 0, 0], cu = [0, 0, 0], p = [0, 0, 0];
+if (require.main === module) for (const d of process.argv[2] ? [process.argv[2]] : CONTENIDO.DISTRITOS.map(d => d.fuente)) for (const e of ['bueno', 'normal', 'azar', 'corrupto', 'pasivo']) {
+  if (e === 'bueno') console.log('\n' + d); const N = +process.argv[3] || 1500, niv = [0, 0, 0], mot = {}; const ap = [0, 0, 0], cu = [0, 0, 0], p = [0, 0, 0];
   for (let i = 0; i < N; i++) { const s = juega(e, i * 7919 + 1, d); niv[s.ni]++; mot[s.motivo] = (mot[s.motivo] || 0) + 1; for (const t of s.tray) { ap[t.ni] += t.aprob; p[t.ni]++; cu[t.ni] += t.cumplida ? 1 : 0; } }
   console.log(e.padEnd(9), 'llega a:', niv.map((_, i) => Math.round(niv.slice(i).reduce((a, b) => a + b, 0) / N * 100) + '%').join(' '), '| aprob', ap.map((a, i) => p[i] ? Math.round(a / p[i]) : '-').join(' '), '| promesa', cu.map((a, i) => p[i] ? Math.round(a / p[i] * 100) + '%' : '-').join(' '), JSON.stringify(mot));
 }

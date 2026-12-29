@@ -2,21 +2,25 @@
 
 De alcalde a presidente.
 
-Juego de carrera política sobre el mapa real del Perú. Eliges un distrito de Lima (Chorrillos, San Juan de Lurigancho, Miraflores, Villa El Salvador o Comas), asumes su alcaldía y, si gobiernas bien, postulas a Lima Metropolitana y luego a la presidencia.
+Juego de carrera política sobre el mapa real del Perú. Eliges cualquiera de los 42 distritos de Lima que tienen alcalde propio, asumes su alcaldía y, si gobiernas bien, postulas a Lima Metropolitana y luego a la presidencia.
 
 ## Cómo se juega
 
+Para empezar buscas tu distrito por nombre, por sector o en el mapa de Lima. El Cercado de Lima no se elige porque lo gobierna el alcalde de Lima Metropolitana, que es el siguiente cargo del juego.
+
 1. **Campaña y juramentación.** Haces una promesa, eliges alcalde o alcaldesa y juras, con tu voz o con un botón. Como alcalde recibes la medalla; en la presidencia, la banda. La ceremonia se repite en cada cargo nuevo.
-2. **Agenda.** Cada semestre hay una decisión obligatoria y varios problemas en el mapa. Antes de elegir ves el costo, la probabilidad y qué puede cambiar. En Lima y la presidencia cada turno dura un año.
-3. **Obras.** Inicias hasta 3 por semestre, o 6 por año en los cargos superiores. No gastan agenda. Las obras grandes van a votación. La pestaña Obras muestra el avance de cada una en porcentaje.
+2. **Agenda.** Cada semestre hay una decisión obligatoria y varios problemas en el mapa. Los pendientes salen sobre el mapa, uno por uno en el celular y en fila en la computadora. Al elegir una opción, el mapa y las cifras de arriba muestran cómo quedaría todo. Nada se ejecuta hasta que firmas la resolución, con tu trazo o con el botón, y el sello te dice cómo salió. Antes de elegir ves el costo, qué pide cada opción, si lo tienes y qué va a cambiar. Las decisiones no se sortean: si algo sale mal, el juego dice por qué. La suerte queda solo para lo que nadie controla, como las lluvias o los accidentes. En Lima y la presidencia cada turno dura un año.
+3. **Obras.** Inicias hasta 3 por semestre, o 6 por año en los cargos superiores. No gastan agenda. Las obras grandes van a votación. La sección Obras muestra el avance de cada una en porcentaje.
 4. **Ejecución de obras y revocatoria.** Si cierras un periodo con menos del 30% del dinero para obras ejecutado, pierdes aprobación y apoyo. Si además los vecinos juntan firmas del 25% de los electores, hay consulta de revocatoria y puedes perder la alcaldía. Se evita empezando obras, subiendo la aprobación o ganando la consulta. En la presidencia no hay revocatoria: el riesgo es la vacancia, que se anuncia un periodo antes.
-5. **Concejo municipal y Congreso.** Las votaciones no tienen azar: ves quién vota a favor y en contra, y negocias con los opositores si te faltan votos. Si rompes un compromiso, pierdes apoyo.
-6. **Bandeja de mensajes.** Cuando termina una obra, los vecinos te invitan a inaugurarla. Vas al lugar, cortas la cinta y llueve pica pica. Sube tu aprobación en esa zona.
-7. **Calles.** Hay autos, semáforos, vecinos y accidentes al azar. En la pestaña Lugares puedes visitar parques, mercados y playas. Ahí mismo se apaga el movimiento si el equipo va lento.
-8. **Resumen.** Al terminar cada mandato ves tu popularidad, presupuesto, obras, aciertos y desaciertos, con una tarjeta para copiar como imagen. Con 45% de aprobación y buena reputación puedes postular al siguiente cargo.
-9. **Tu rival.** Un personaje inventado te critica al cerrar cada periodo, según lo que hiciste mal. Puedes responderle sin gastar agenda. Mientras más fuerte llega a la campaña, menos votos tienes.
-10. **Debate.** Antes de cada elección respondes cuatro ataques sobre tu propia gestión y haces una pregunta, con 20 segundos por respuesta. No hay azar: ganan las respuestas ciertas. También se puede jugar sin reloj.
-11. **Sonidos.** Notas cortas y suaves avisan logros, pérdidas, votaciones, inauguraciones, accidentes y elecciones. El botón del parlante los apaga, y el juego recuerda tu elección.
+5. **Equipo.** Al empezar cada mandato eliges quién dirige cada servicio: un técnico, alguien de confianza o la cuota de una bancada. De su capacidad dependen muchas decisiones y que las obras no se atrasen. Sus defectos aparecen con el tiempo o si pides un informe. En la misma pestaña decides cuánto gastar en cada servicio.
+6. **Cierre del periodo.** Cada subida o bajada sale con sus causas y cuánto pesó cada una.
+7. **Concejo municipal y Congreso.** Las votaciones no tienen azar: ves quién vota a favor y en contra, y negocias con los opositores si te faltan votos. Si rompes un compromiso, pierdes apoyo.
+8. **Bandeja de mensajes.** Cuando termina una obra, los vecinos te invitan a inaugurarla. Vas al lugar, cortas la cinta y llueve pica pica. Sube tu aprobación en esa zona.
+9. **Calles.** Hay autos, semáforos, vecinos y accidentes al azar. En la sección Lugares puedes visitar parques, mercados y playas. Ahí mismo se apaga el movimiento si el equipo va lento.
+10. **Resumen.** Al terminar cada mandato ves tu popularidad, presupuesto, obras, aciertos y desaciertos, con una tarjeta para copiar como imagen. Con 45% de aprobación y buena reputación puedes postular al siguiente cargo.
+11. **Tu rival.** Un personaje inventado te critica al cerrar cada periodo, según lo que hiciste mal. Puedes responderle sin gastar agenda. Mientras más fuerte llega a la campaña, menos votos tienes.
+12. **Debate.** Antes de cada elección respondes cuatro ataques sobre tu propia gestión y haces una pregunta, con 20 segundos por respuesta. No hay azar: ganan las respuestas ciertas. También se puede jugar sin reloj.
+13. **Sonidos.** Notas cortas y suaves avisan logros, pérdidas, votaciones, inauguraciones, accidentes y elecciones. El botón del parlante los apaga, y el juego recuerda tu elección.
 
 La partida se guarda sola en el navegador. No hay servidor ni base de datos.
 
@@ -34,16 +38,20 @@ Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chr
 
 | Archivo | Qué contiene |
 | --- | --- |
-| `js/distritos.js` | Los cinco distritos: zonas, problemas, obras y decisiones, comunes y propias. |
+| `js/distritos.js` | Los problemas, obras y decisiones comunes a todos, y cinco distritos: Chorrillos, San Juan de Lurigancho, Miraflores, Villa El Salvador y Comas. |
+| `js/distritos-lima.js` | Los otros 37 distritos: zonas, temas locales y decisiones propias. |
 | `js/contenido.js` | Lima, la presidencia, la campaña, los perfiles y las bancadas. |
 | `js/motor.js` | Las reglas. No toca la pantalla. Ahí está también la votación del concejo y del Congreso (`votos`). |
 | `js/mapa.js` | El dibujo del mapa. |
 | `js/vida.js` | Vehículos, semáforos, personas, árboles y accidentes en 3D sobre el mapa. |
 | `js/ceremonia.js` | La juramentación al asumir cada cargo y las inauguraciones. |
 | `js/rival.js` | Los textos del rival: nombres, estilos, críticas y respuestas. |
+| `js/causas.js` | De qué depende cada opción: gerente, gasto, vecinos, apoyo político, reputación y más. |
+| `js/gerentes.js` | Los textos y números de los gerentes: tipos, virtudes y defectos. |
 | `js/debate.js` | El debate animado. Sus preguntas se arman en `js/motor.js` (`armaDebate`). |
 | `js/sonido.js` | Los sonidos y el botón para apagarlos. Se generan con código, sin archivos de audio. |
 | `js/resumen.js` | El resumen de cada mandato y las tarjetas para copiar como imagen. |
+| `js/firma.js` | La firma que dibujas en cada resolución. Se guarda solo en tu navegador. |
 | `js/ui.js` | Las pantallas. |
 | `estilo.css` | Colores, tamaños y animaciones. |
 | `icono.svg`, `icono.png` | El ícono de la pestaña. `node herramientas/icono.js` vuelve a dibujar el SVG. |
@@ -61,14 +69,14 @@ Las reglas ya se calculan por mes. En `js/motor.js`, `MODOS.detallada` define tu
 
 - Reales: calles, edificios, parques, playas y límites distritales y regionales. La altura de casi todos los edificios es estimada.
 - Reales también: la ubicación de los semáforos. Sus tiempos, el tránsito, las personas y los árboles son simulados.
-- Reales también: el número de regidores de cada concejo, que la lista ganadora recibe al menos la mitad más uno y que el alcalde solo vota para desempatar.
+- Reales también: el número de regidores de cada concejo (Resolución 0847-2025-JNE), que la lista ganadora recibe al menos la mitad más uno y que el alcalde solo vota para desempatar.
 - Reales: la revocatoria sigue la Ley 26300. Se pide una vez por mandato, con firmas del 25% de los electores. Los formatos de firmas se venden desde junio del segundo año y la consulta es en junio del tercero. Revoca más de la mitad de los votos válidos si vota al menos el 50%, y asume el primer regidor de la lista. La ley no exige probar un motivo: el 30% de ejecución es una regla del juego.
 - Simplificada: la vacancia presidencial real necesita dos tercios de Diputados y dos tercios del Senado. Aquí depende de tu apoyo en el Congreso.
 - Simplificados: el concejo real aprueba el presupuesto y sus cambios, no cada obra. En la presidencia votan solo los 130 diputados, sin el Senado.
 - Real: el alcalde recibe una medalla al jurar, y la banda queda para la presidencia. Los colores de la cinta de cada medalla son inventados.
-- Aproximados: los límites de las zonas dentro de cada distrito y las poblaciones usadas para ponderar votos.
+- Aproximados: los límites de las zonas dentro de cada distrito, sus puntajes iniciales y las poblaciones usadas para ponderar votos. Las zonas llevan nombres de barrios reales.
 - En los distritos con más de 50 mil edificios se unieron las casas pegadas para que el mapa sea ligero.
 - Inspirados en noticias: los temas propios de cada distrito, como la extorsión en San Juan de Lurigancho o el colapso del desagüe de 2026 en Villa El Salvador. Los sucesos concretos del juego y sus lugares son inventados.
-- Inventados: el rival, bancadas, puntajes de cada zona, montos del presupuesto, personajes y probabilidades.
+- Inventados: el rival, bancadas, puntajes de cada zona, montos del presupuesto, personajes, gerentes y lo que pide cada opción.
 
 Datos de mapa: © colaboradores de OpenStreetMap y Overture Maps Foundation (ODbL). Relieve: Terrain Tiles en AWS.

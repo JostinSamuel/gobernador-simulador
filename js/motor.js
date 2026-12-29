@@ -1,14 +1,14 @@
 // Reglas del juego. No toca la pantalla ni el mapa: recibe un estado (JSON simple), lo cambia y devuelve lo que pasó.
 // Todo lo que avanza con el tiempo está calculado POR MES, así que un turno puede durar 1, 6 o 12 meses.
 (function (g) {
-  const C = g.CONTENIDO, RV = g.RIVALES;
+  const C = g.CONTENIDO, RV = g.RIVALES, G = g.GERENTES;
   const MODOS = {
     rapida: { n: 'Carrera rápida', meses: { distrito: 6, lima: 12, pais: 12 }, obras: { 6: 3, 12: 6 }, problemas: { 6: 3, 12: 4 }, listo: true },
     // Base para después: mismas reglas, un turno por mes. Falta más contenido para 48 meses.
     detallada: { n: 'Gestión detallada', meses: { distrito: 1, lima: 1, pais: 1 }, obras: { 1: 1 }, problemas: { 1: 1 }, listo: false }
   };
   // `problemas` llena la agenda (se pueden atender todos). `obras` es el máximo de obras que se inician por turno, sumando todas las zonas.
-  const R = { ingreso: 2.6, costoPlan: [.15, .4, .75], efectoPlan: [-1.3, -.25, .65], ritmoAprob: .045, desgaste: .22, mesesObra: 9, atraso: .28 };
+  const R = { ingreso: 2.2, costoPlan: [.15, .4, .75], efectoPlan: [-1.3, -.25, .65], ritmoAprob: .045, desgaste: .5, mesesObra: 9, exige: [.05, .16, .22], flojo: 50 };
   const lim = (x, a = 0, b = 100) => Math.max(a, Math.min(b, x));
   const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const lugares = {};               // lugares[fuente][zona][tipo] = [[nombre, [lon, lat]], ...]
@@ -43,6 +43,7 @@
     if (!s.buzon) s.buzon = [];
     if (s.zonas && s.inv == null) s.inv = s.obras.length * 2;
     if (!s.riv && s.fase !== 'promesa' && s.fase !== 'fin') creaRival(s);
+    if (s.zonas && !s.ger) { s.ger = [null, null, null]; s.tope = s.plan.slice(); }          // partidas de antes de los gerentes: se eligen al volver
     return s;
   }
   const zdef = (s, id) => nivel(s).zonas.find(z => z.id === id);
@@ -58,7 +59,7 @@
   }
   // Etiqueta corta de cada turno jugado, para las gráficas
   const periodos = (s, n) => Array.from({ length: n }, (_, t) => { const f = fecha(s, t); return mt(s) === 12 ? String(f.anio) : mt(s) === 6 ? `${f.k < 6 ? '1.er' : '2.º'} sem. ${f.anio}` : `${f.mes} ${f.anio}`; });
-  const soles = (s, u) => { const v = u * nivel(s).escala, a = Math.abs(v), S = v < 0 ? '-' : ''; return a >= 1000 ? `${S}S/ ${(a / 1000).toFixed(1)} mil M` : `${S}S/ ${a >= 20 ? Math.round(a) : a.toFixed(1)} M`; };
+  const soles = (s, u) => { const v = u * nivel(s).escala, a = Math.abs(v), S = v < 0 ? '-' : ''; return v && a < .1 ? `${S}S/ ${Math.round(a * 1000)} mil` : a >= 1000 ? `${S}S/ ${(a / 1000).toFixed(1)} mil M` : `${S}S/ ${a >= 20 ? Math.round(a) : a.toFixed(1)} M`; };
 
   function leer(fx) {
     return (fx || '').split(' ').filter(Boolean).map(x => { const m = x.match(/^([a-zA-Z$])([0-3]?)([+-].*)$/); 
@@ -85,6 +86,15 @@
       des.push(e);
     }
     return des;
+  }
+  // ---------- libro de causas ----------
+  // Mientras se cierra un periodo, anota cuánto movió cada cosa a cada indicador. `libro` es null fuera del cierre.
+  let libro = null;
+  const pesa = s => ({ p: s.p, ing: s.ing, a: aprob(s), con: s.con, r: s.r, h: s.h, f: s.riv ? s.riv.f : 0 });
+  function mira(s, causa, fn) {
+    if (!libro) return fn(); const x = pesa(s), v = fn(), y = pesa(s);
+    for (const k in x) if (Math.abs(y[k] - x[k]) > 1e-6) { const l = libro[k] = libro[k] || [], o = l.find(o => o.n === causa); if (o) o.d += y[k] - x[k]; else l.push({ n: causa, d: y[k] - x[k] }); }
+    return v;
   }
   const NOM = { A: 'Aprobación', a: 'Aprobación en la zona', c: 'Apoyo político', r: 'Riesgo legal', h: 'Reputación', $: 'Presupuesto', i: 'Ingresos', v: 'Votos', f: 'Fuerza de tu rival', w: 'Votos para revocarte' };
   // Resumen de efectos para mostrar: [{n:'Presupuesto', txt:'+S/ 2.2 M', bueno:true}]
@@ -156,7 +166,7 @@
     s.dec = { id: d.id, z: peor, hecha: false };
   }
   // Memoria del mandato, para el resumen final: popularidad y presupuesto por turno, dinero que entró y salió, aciertos y desaciertos
-  function abreMemoria(s) { s.m = { h: [[r1(aprob(s)), r2(s.p)]], entra: 0, sale: 0, bien: 0, total: 0, nota: [], olvido: 0, directas: 0, azar: null, q0: [0, 1, 2, 3].map(i => Math.round(media(s, i))) }; }
+  function abreMemoria(s) { s.m = { h: [[r1(aprob(s)), r2(s.p)]], entra: 0, sale: 0, bien: 0, total: 0, nota: [], olvido: 0, directas: 0, por: {}, q0: [0, 1, 2, 3].map(i => Math.round(media(s, i))) }; }
   const r1 = x => Math.round(x * 10) / 10, r2 = x => Math.round(x * 100) / 100;
   // Cuánto ayudó o dañó algo, sumando sus efectos con un peso por indicador
   const PESO = { q: .4, z: .4, Z: 2, a: .8, A: 4, c: .4, r: -.7, h: 1.4, $: 2.5, i: 25, v: 0, f: -.3, w: -.4 };
@@ -165,7 +175,7 @@
   function anota(s, t, w, lugar) { if (Math.abs(w) < 1) return; s.m.nota.push([art(t), r1(w), lugar || '']); s.m.nota.sort((a, b) => b[1] - a[1]); if (s.m.nota.length > 12) s.m.nota.splice(6, s.m.nota.length - 12); }
   function abreNivel(s, ni, base) {
     s.ni = ni; const N = nivel(s);
-    s.t = 0; s.usadas = []; s.recien = []; s.obras = []; s.prob = []; s.plan = [1, 1, 1]; s.noticias = [];
+    s.t = 0; s.usadas = []; s.recien = []; s.obras = []; s.prob = []; s.plan = [1, 1, 1]; s.tope = [1, 1, 1]; s.ger = [null, null, null]; s.cand = null; s.noticias = [];
     s.zonas = N.zonas.map(z => ({ id: z.id, q: z.q.slice(), a: 0 }));
     for (const z of s.zonas) z.a = lim(calidad(s, z) * .55 + base * .45 + (azar(s) - .5) * 6);
     s.ing = R.ingreso * (s.perfil === 'empresario' ? 1.08 : 1); s.p = mt(s) > 6 ? 11 : 8;
@@ -190,17 +200,93 @@
   }
   function empieza(s, i) { s.promesa = s.opProm[i]; abreNivel(s, 0, s.perfil === 'dirigente' ? 66 : 54); const z = zest(s, s.promesa.z); z.a = lim(z.a + 8); }
 
-  const bono = s => s.perfil === 'comunicador' ? .06 : 0;
-  const prob = (s, o, politica) => o[2] >= 1 ? 1 : lim(o[2] + (politica ? bono(s) : 0), .03, .97);
+  // ---------- de qué depende cada resultado ----------
+  // Cada opción tiene marcas (causas.js) y una facilidad. Aquí se comparan con lo que tienes hoy. No hay sorteo, salvo en `x`.
+  const areaDe = (s, dim) => nivel(s).planes.findIndex(([, d]) => d.includes(dim));
+  const GASTO = ['Mínimo', 'Normal', 'Fuerte'];
+  function pide(s, k, o, dos, politica) {
+    const d = .9 - lim(o[2] + (dos ? .12 : 0) + (politica && s.perfil === 'comunicador' ? .08 : 0) - R.exige[s.ni], .2, .95);          // 0 = fácil, .7 = casi imposible
+    return k === 's' ? (d > .24 ? 2 : 1) : k === 'l' ? Math.max(4, Math.round(46 - d * 72)) : k === 'o' ? Math.max(1, Math.round(1 + d * 20)) : k === 'j' ? Math.round(30 + d * 60) : Math.round({ e: 46, v: 35, p: 36, h: 37 }[k] + d * { e: 60, v: 36, p: 42, h: 38 }[k]);
+  }
+  // Lista de lo que pide la opción. ok: si se cumple de verdad; ve: lo que sabe el jugador (null = en duda, porque aún no conoce bien a su gerente)
+  function causas(s, o, z, dim, politica) {
+    const m = (o.cau || '').split(' ').filter(Boolean), N = nivel(s), Z = z && !politica && zest(s, z);
+    return m.map(t => {
+      const k = t[0]; if (k === 'x') return { k, n: 'Nadie lo controla', hay: '', pide: Math.round(o[2] * 100), ok: null, ve: null };
+      if (k === 'k') { const c = !!(s.tray[s.tray.length - 1] || {}).cumplida; return { k, n: 'Cumpliste tu última promesa', hay: c ? 'sí' : 'no', pide: '', ok: c, ve: c }; }
+      const min = pide(s, k, o, m.length > 1, politica), i = 'es'.includes(k) ? areaDe(s, t[1] ? +t[1] : dim) : -1;
+      if (k === 'e') {
+        const y = s.ger[i]; if (!y) return { k, i, n: `Gerente de ${N.planes[i][0]}`, hay: 'nadie', pide: min, ok: false, ve: false };
+        const c = Math.round(y.cap), [a, b] = rango(y); return { k, i, n: `${y.n}, ${N.planes[i][0]}`, hay: a === b ? c : `entre ${a} y ${b}`, pide: min, ok: c >= min, ve: a >= min ? true : b < min ? false : null };
+      }
+      const x = k === 's' ? s.tope[i] : k === 'v' ? (Z ? Z.a : aprob(s)) : k === 'p' ? s.con : k === 'h' ? s.h : k === 'l' ? s.r : k === 'j' ? ejecucion(s) : s.fase === 'gestion' ? s.hechas : (s.tray[s.tray.length - 1] || {}).obras || 0;
+      const v = k === 'l' ? Math.ceil(x) : Math.floor(x + 1e-9), ok = k === 'l' ? v <= min : v >= min, pc = 'vpj'.includes(k) ? '%' : '';
+      return { k, i, n: { s: `Gasto en ${i >= 0 ? N.planes[i][0] : ''}`, v: Z ? `Vecinos de ${zdef(s, z).n}` : 'Aprobación general', p: N.consejo, h: 'Tu reputación', l: 'Riesgo legal', j: 'Dinero para obras ejecutado', o: 'Obras entregadas' }[k], hay: k === 's' ? GASTO[v] : v + pc, pide: k === 's' ? GASTO[min] : min + pc, tope: k === 'l', ok, ve: ok };
+    });
+  }
+  // 'si', 'no', 'duda' (no conoces bien a tu gerente) o 'suerte'
+  function pinta(l) { return l.some(c => c.ve === false) ? 'no' : l.some(c => c.k === 'x') ? 'suerte' : l.some(c => c.ve === null) ? 'duda' : 'si'; }
+  const FALLA = { e: 'le quedó grande a tu equipo', s: 'faltó gasto en el servicio', v: 'faltó apoyo de los vecinos', p: 'faltó apoyo político', h: 'faltó reputación', l: 'tu riesgo legal era alto', j: 'había pocas obras en marcha', o: 'tenías pocas obras que mostrar', k: 'no cumpliste tu promesa', x: 'nadie lo controla' };
   function tira(s, o, z, dim, politica, lugar, titulo = o[0]) {
-    const p = prob(s, o, politica), x = azar(s), ok = x < p; s.p -= o[1];
+    const l = causas(s, o, z, dim, politica); for (const c of l) if (c.k === 'x') c.ok = azar(s) < o[2];
+    const ok = l.every(c => c.ok), mal = l.find(c => !c.ok); s.p -= o[1];
+    for (const c of l) if (c.k === 'e' && s.ger[c.i]) { const y = s.ger[c.i]; y.duda = Math.max(0, y.duda - 4); }          // trabajando juntos lo conoces mejor
     const fx = ok ? o[3] : o[4], antes = s.p; aplica(s, fx, z, dim);
     if (s.fase === 'gestion') {
       s.m.sale += o[1] + Math.max(0, antes - s.p); s.m.entra += Math.max(0, s.p - antes); anota(s, titulo, peso(fx), lugar);
-      if (p < 1) { s.m.total++; if (ok) { s.m.bien++; if (!s.m.azar || p < s.m.azar[1]) s.m.azar = [titulo, r2(p)]; } }
+      if (l.length) { s.m.total++; if (ok) s.m.bien++; else { s.m.por = s.m.por || {}; s.m.por[mal.k] = (s.m.por[mal.k] || 0) + 1; } }
     }
-    return { ok, p, x, txt: ok ? o[5] : o[6], costo: o[1], fx: resumen(s, fx, dim) };
+    return { ok, cau: l, txt: ok ? o[5] : o[6], costo: o[1], fx: resumen(s, fx, dim) };
   }
+
+  // Cómo quedarían los indicadores al elegir una opción, sin tocar la partida. Usa el efecto que se muestra: el malo solo si ya se sabe que falta algo.
+  function preve(s, o, z, dim, politica) {
+    const v = pinta(causas(s, o, z, dim, politica)), x = { ...s, p: s.p - o[1], zonas: s.zonas.map(y => ({ ...y, q: y.q.slice() })), riv: s.riv && { ...s.riv }, rev: s.rev && { ...s.rev } };
+    aplica(x, o[v === 'no' ? 4 : 3], z, dim); return { v, x };
+  }
+
+  // ---------- gerentes ----------
+  const rango = y => [Math.round(lim(y.cap + y.des - y.duda)), Math.round(lim(y.cap + y.des + y.duda))].map((v, i) => y.duda < 2 ? Math.round(y.cap) : v);
+  const puesto = (s, gen) => s.ni === 2 ? gen === 'm' ? 'Ministra' : 'Ministro' : gen === 'm' ? 'Gerenta' : 'Gerente';
+  const texto = (s, t, i, y) => t.replace('{area}', nivel(s).planes[i][0]).replace('{quien}', y.n).replace(/([Ll])os regidores/, s.ni === 2 ? '$1os congresistas' : '$1os regidores');
+  // Tres candidatos para el área i: técnico, de confianza y cuota de una bancada. Se guardan para que no cambien al volver a mirar.
+  function candidatos(s, i) {
+    if (s.cand && s.cand.i === i && s.cand.t === s.t) return s.cand.l;
+    const usados = s.ger.filter(Boolean).map(y => y.n), b = elige(s, s.cj.b.map((x, j) => j).filter(j => !s.ger.some(y => y && y.b === j)));
+    const l = G.TIPOS.map(T => {
+      let n, gen; do { const p = elige(s, G.NOMBRES); n = p[0] + ' ' + elige(s, G.APELLIDOS); gen = p[1]; } while (usados.some(u => u.split(' ').some(x => n.split(' ').includes(x)))); usados.push(n);
+      const cap = Math.round(T.cap[0] + azar(s) * (T.cap[1] - T.cap[0])), def = azar(s) < T.mal ? elige(s, Object.keys(G.DEFECTOS)) : null, vir = elige(s, T.virtud);
+      return { n, gen, tipo: T.id, cap, duda: T.duda, des: Math.round((azar(s) - .5) * T.duda), vir, def: def === 'lento' && vir === 'orden' ? null : def, sabe: false, t: s.t, b: T.id === 'cuota' ? b : null };
+    });
+    s.cand = { i, t: s.t, l }; return l;
+  }
+  function nombra(s, i, j) {
+    const y = candidatos(s, i)[j]; if (s.ger[i] || !y) return null; const T = G.TIPOS.find(T => T.id === y.tipo);
+    s.ger[i] = y; s.cand = null; aplica(s, T.fx); if (y.b != null) s.cj.b[y.b].an = Math.min(1, s.cj.b[y.b].an + 1); return y;
+  }
+  const falta = s => s.ger.findIndex(y => !y);
+  const nomT = (s, y) => G.TIPOS.find(T => T.id === y.tipo).n.replace('{bancada}', y.b != null ? nomB(s, s.cj.b[y.b]) : '');
+  function informe(s, i) { const y = s.ger[i]; if (!y || y.sabe || s.p < G.INFORME) return null; s.p -= G.INFORME; s.m.sale += G.INFORME; y.sabe = true; y.duda = 0; return y; }
+  // Despedir cuesta la liquidación. Si era cuota, su bancada se molesta.
+  function despide(s, i) {
+    const y = s.ger[i]; if (!y || y.t === s.t || s.p < G.SALIDA) return null; s.p -= G.SALIDA; s.m.sale += G.SALIDA;
+    if (y.b != null) { aplica(s, 'c-6'); s.cj.b[y.b].an -= 1; } s.ger[i] = null; return y;
+  }
+  // Lo que hace el equipo al cerrar cada periodo
+  function trabaja(s, n) {
+    s.ger.forEach((y, i) => {
+      if (!y) return; const m = mt(s) / 6, V = G.VIRTUDES[y.vir], D = y.def && G.DEFECTOS[y.def], por = fx => leer(fx).map(e => `${e.k}${e.n > 0 ? '+' : ''}${r2(e.n * m)}`).join(' ');
+      if (V.fx) mira(s, `${y.n}: ${baja(texto(s, V.n, i, y))}`, () => aplica(s, por(V.fx)));
+      if (D && s.t > y.t) {
+        if (D.fx) mira(s, texto(s, D.c, i, y), () => aplica(s, por(D.fx)));
+        if (!y.sabe) { y.sabe = true; n.push({ m: 1, t: `Descubriste un defecto de ${y.n}: ${baja(texto(s, D.n, i, y))}.` }); mensaje(s, { tipo: 'aviso', de: 'Tu secretaria general', a: `Un problema con ${y.n}`, t: texto(s, D.av, i, y) + ' Puedes cambiarlo en la sección Equipo.' }); }
+      }
+      if (!D && s.t > y.t) y.sabe = true;
+      y.cap = Math.min(92, y.cap + 1.5 * m); y.duda = Math.max(0, y.duda - 5);
+    });
+  }
+  // Subir el gasto vale desde ya. Bajarlo rige desde el periodo siguiente, para que no se pueda subir, aprovechar y bajar.
+  function gasta(s, i, v) { s.plan[i] = v; s.tope[i] = Math.max(s.tope[i], v); }
   const defP = (s, p) => nivel(s).problemas.find(x => x.id === p.id);
   function atiende(s, uid, i) {
     const p = s.prob.find(x => x.uid === uid), o = defP(s, p).op[i];
@@ -314,7 +400,7 @@
       else { s.rev.fase = 'archivada'; n.push({ m: 0, t: `La revocatoria no juntó las firmas: ${s.rev.f}% de ${FIRMAS}%. La ley solo permite un intento por mandato.` }); }
     } else if (s.t === c && s.rev && s.rev.fase === 'consulta') {
       const si = r1(lim(votoSi(s, ej, ap) + (azar(s) + azar(s) - 1) * 3, 4, 96)), x = { si, part: Math.round(lim(66 + Math.abs(si - 50) * .3 + azar(s) * 8, 50, 92)), fuera: si > 50 };
-      Object.assign(s.rev, x, { fase: 'votada' }); if (!x.fuera) aplica(s, 'A+4 h+3'); return x;
+      Object.assign(s.rev, x, { fase: 'votada' }); if (!x.fuera) mira(s, 'Ganaste la consulta de revocatoria', () => aplica(s, 'A+4 h+3')); return x;
     }
     return null;
   }
@@ -324,6 +410,7 @@
     ['Gran campaña por el No', .6, .85, 'w-8', 'w-2', 'Los carteles del No llenan las avenidas.', 'Critican cuánto costó.'],
     ['Decir que todo es una venganza', 0, .45, 'w-9 f-3', 'w+6 f+3', 'Muchos te creen.', 'Suena a que evitas dar explicaciones.']
   ];
+  ['j', 'p', 'h v'].forEach((c, i) => DEFENSA[i].cau = c);
   function defiende(s, i) { const o = DEFENSA[i]; if (!s.rev || s.rev.fase !== 'consulta' || s.rev.hizo || o[1] > s.p) return null; s.rev.hizo = true; return tira(s, o, null, 0, true); }
 
   // ---------- el rival ----------
@@ -339,8 +426,8 @@
   }
   function responde(s, i) { const o = RV.RESPUESTAS[i]; if (!s.crit || s.crit.hecha || o[1] > s.p || s.fase !== 'gestion') return null; s.crit.hecha = true; return tira(s, o, s.crit.z, 0, true, '', `Responderle a ${s.riv.n}`); }
   function creceRival(s, olvidos, entregadas, antes) {
-    if (s.crit && !s.crit.hecha) aplica(s, RV.NO);
-    const meta = lim(48 + (60 - antes) * 1.1 + olvidos * 7 - Math.min(4, entregadas) * 2, 5, 95); s.riv.f = lim(s.riv.f + (meta - s.riv.f) * (mt(s) > 6 ? .45 : .3), 5, 95);
+    if (s.crit && !s.crit.hecha) mira(s, 'No respondiste su crítica', () => aplica(s, RV.NO));
+    const meta = lim(48 + (60 - antes) * 1.1 + olvidos * 7 - Math.min(4, entregadas) * 2, 5, 95); mira(s, olvidos ? 'Aprovecha lo que dejaste sin atender' : antes < 60 ? 'Aprovecha que tu aprobación no despega' : 'Tu gestión le quita espacio', () => s.riv.f = lim(s.riv.f + (meta - s.riv.f) * (mt(s) > 6 ? .45 : .3), 5, 95));
   }
 
   // ---------- debate ----------
@@ -379,30 +466,39 @@
   }
   function cierraDebate(s) { if (s.fase === 'debate') { s.fase = 'eleccion'; s.debPts = s.deb.pts; s.deb = null; } }
 
-  const VACA = 18;
-  function termina(s) {
-    if (!s.dec.hecha) return null;
+  const VACA = 18, FISCAL = 70;
+  // Cierra el periodo. `cau` explica cada cambio: { indicador: [{ n: causa, d: cuánto }] }
+  function termina(s) { if (!s.dec.hecha || falta(s) >= 0) return null; try { const r = cierra(s); r.cau = libro; return r; } finally { libro = null; } }
+  function cierra(s) {
     const m = mt(s), n = [], antes = aprob(s), N = nivel(s), olvidos = s.prob.filter(p => !p.hecho).length, hechas = s.hechas, ej = ejecucion(s); s.ejFin = ej; let roto = null;
     for (const x of s.buzon) if (x.tipo === 'inaugura' && !x.hecho && x.turno < s.t) x.hecho = 'vencida';
-    for (const p of s.prob) if (!p.hecho) { aplica(s, defP(s, p).no, p.z, p.dim); s.m.olvido++; anota(s, 'No atender: ' + baja(defP(s, p).n), peso(defP(s, p).no), p.lugar); n.push({ m: 1, z: p.z, t: `Nadie atendió: ${defP(s, p).n.toLowerCase()} en ${p.lugar}.` }); }
-    if (s.inc && s.inc.visto && !s.inc.hecho) { aplica(s, defA(s).no, s.inc.z, 2); n.push({ m: 1, z: s.inc.z, t: `Nadie atendió el accidente en ${s.inc.lugar}.` }); }
-    N.planes.forEach(([, d], i) => { for (const z of s.zonas) for (const k of d) z.q[k] = lim(z.q[k] + R.efectoPlan[s.plan[i]] * m * (.75 + z.q[k] / 200 * (s.plan[i] < 2 ? 1 : -1) + .25)); });
+    libro = {}; const zon = z => zdef(s, z).n;
+    trabaja(s, n);
+    for (const p of s.prob) if (!p.hecho) { const d = defP(s, p); mira(s, `Sin atender: ${baja(d.n)} en ${zon(p.z)}`, () => aplica(s, d.no, p.z, p.dim)); s.m.olvido++; anota(s, 'No atender: ' + baja(d.n), peso(d.no), p.lugar); n.push({ m: 1, z: p.z, c: 1, t: `Nadie atendió: ${d.n.toLowerCase()} en ${p.lugar}.` }); }
+    if (s.inc && s.inc.visto && !s.inc.hecho) { mira(s, `Accidente sin atender en ${zon(s.inc.z)}`, () => aplica(s, defA(s).no, s.inc.z, 2)); n.push({ m: 1, z: s.inc.z, c: 1, t: `Nadie atendió el accidente en ${s.inc.lugar}.` }); }
+    N.planes.forEach(([, d], i) => { for (const z of s.zonas) for (const k of d) z.q[k] = lim(z.q[k] + R.efectoPlan[s.tope[i]] * m * (.75 + z.q[k] / 200 * (s.tope[i] < 2 ? 1 : -1) + .25)); });
     for (const o of s.obras) if (!o.lista) {
-      if (o.modo === 'licitacion' && o.falta === 1 && !o.atraso && azar(s) < R.atraso * (s.perfil === 'tecnico' ? .25 : 1)) { o.atraso = true; mensaje(s, { tipo: 'aviso', de: 'Gerencia de Obras', a: `Se atrasa: ${o.n.toLowerCase()}`, t: `La obra en ${o.lugar} necesita un periodo más. El presupuesto no cambia.` }); n.push({ m: 1, z: o.z, t: `Se atrasa la obra en ${o.lugar}.` }); continue; }
-      if (--o.falta <= 0) { o.lista = true; s.hechas++; aplica(s, `q+${o.d} a+9 h+1`, o.z, o.dim); anota(s, o.n, o.d * .4 + 8, o.lugar); invita(s, o); n.push({ m: 0, z: o.z, t: `Obra entregada en ${o.lugar}: ${o.n.toLowerCase()}.` }); }
+      const y = s.ger[areaDe(s, o.dim)], tarde = !y || y.vir !== 'orden' && (y.def === 'lento' || y.cap < R.flojo - (s.perfil === 'tecnico' ? 12 : 0));
+      if (o.modo === 'licitacion' && o.falta === 1 && !o.atraso && tarde) { const por = y ? `${y.n} no llegó con los plazos` : 'no hay gerente a cargo'; o.atraso = true; mensaje(s, { tipo: 'aviso', de: 'Oficina de Obras', a: `Se atrasa: ${o.n.toLowerCase()}`, t: `La obra en ${o.lugar} necesita un periodo más: ${por}. El presupuesto no cambia.` }); n.push({ m: 1, z: o.z, t: `Se atrasa la obra en ${o.lugar}: ${por}.` }); continue; }
+      if (--o.falta <= 0) { o.lista = true; s.hechas++; mira(s, `Obra entregada en ${zon(o.z)}: ${baja(o.n)}`, () => aplica(s, `q+${o.d} a+9 h+1`, o.z, o.dim)); anota(s, o.n, o.d * .4 + 8, o.lugar); invita(s, o); n.push({ m: 0, z: o.z, c: 1, t: `Obra entregada en ${o.lugar}: ${o.n.toLowerCase()}.` }); }
     }
-    for (const b of s.cj.b) if (b.deb && s.t >= b.deb.t) { roto = { z: b.deb.z }; b.deb = null; b.an -= 2; aplica(s, 'c-6 h-2'); anota(s, `Romper un compromiso con ${nomB(s, b)}`, -5); n.push({ m: 1, z: b.z, t: `${nomB(s, b)}: no hiciste la obra que prometiste en ${zdef(s, b.z).n}.` }); }
+    for (const b of s.cj.b) if (b.deb && s.t >= b.deb.t) { roto = { z: b.deb.z }; b.deb = null; b.an -= 2; mira(s, `Compromiso roto con ${nomB(s, b)}`, () => aplica(s, 'c-6 h-2')); anota(s, `Romper un compromiso con ${nomB(s, b)}`, -5); n.push({ m: 1, z: b.z, t: `${nomB(s, b)}: no hiciste la obra que prometiste en ${zdef(s, b.z).n}.` }); }
     creceRival(s, olvidos, s.hechas - hechas, antes); s.crit = critica(s, roto);
-    if (N.id === 'pais' && s.riv.f > 60) { aplica(s, 'c-4'); n.push({ m: 1, t: `${s.riv.n} junta votos en tu contra en el Congreso.` }); }
-    const gasto = s.plan.reduce((a, x) => a + R.costoPlan[x], 0), neto = (s.ing - gasto) * m; s.p += neto; s.m.entra += s.ing * m; s.m.sale += gasto * m;
-    if (s.p < 0) { s.p = 0; aplica(s, 'A-6 c-5'); n.push({ m: 1, t: 'No alcanzó para pagar planillas. Hay protestas frente a tu oficina.' }); }
-    for (const z of s.zonas) { const c = calidad(s, z), k = 1 - Math.pow(1 - R.ritmoAprob, m); z.a = lim(z.a + (c + 4 - z.a) * k - R.desgaste * m / 2); }
+    if (N.id === 'pais' && s.riv.f > 60) { mira(s, `${s.riv.n} junta votos en tu contra`, () => aplica(s, 'c-4')); n.push({ m: 1, c: 1, t: `${s.riv.n} junta votos en tu contra en el Congreso.` }); }
+    const gasto = s.tope.reduce((a, x) => a + R.costoPlan[x], 0), neto = (s.ing - gasto) * m; mira(s, 'Ingresos del periodo', () => s.p += s.ing * m); mira(s, 'Gasto en servicios', () => s.p -= gasto * m); s.m.entra += s.ing * m; s.m.sale += gasto * m; s.tope = s.plan.slice();
+    if (s.p < 0) { s.p = 0; mira(s, 'No alcanzó para pagar planillas', () => aplica(s, 'A-6 c-5')); n.push({ m: 1, t: 'No alcanzó para pagar planillas. Hay protestas frente a tu oficina.' }); }
+    // La opinión de cada zona se acerca poco a poco a la calidad de sus servicios
+    const k = 1 - Math.pow(1 - R.ritmoAprob, m), va = s.zonas.map(z => ({ z, d: (calidad(s, z) + 4 - z.a) * k, w: (calidad(s, z) + 4 - z.a) * k * zdef(s, z.id).pop }));
+    const lados = [va.filter(x => x.d < 0).sort((a, b) => a.w - b.w), va.filter(x => x.d > 0).sort((a, b) => b.w - a.w)];
+    lados.forEach((l, bien) => l.forEach((x, i) => mira(s, i < 2 ? bien ? `${zon(x.z.id)} nota mejores servicios` : `${zon(x.z.id)} espera más en ${N.temas[x.z.q.indexOf(Math.min(...x.z.q))].toLowerCase()}` : bien ? 'Otras zonas notan mejoras' : 'Otras zonas esperan mejores servicios', () => { x.z.a = lim(x.z.a + x.d); })));
+    mira(s, 'Desgaste del cargo', () => { for (const z of s.zonas) z.a = lim(z.a - R.desgaste * m / 2); });
     // Guardar el dinero sin hacer obras cuesta apoyo. El primer periodo solo avisa.
-    if (ej < EJ_MIN) { if (s.t) aplica(s, `A-${r1(1 + (EJ_MIN - ej) / 30 * 4)} c-${s.ni === 2 ? 6 : 3}`); n.push({ m: 1, t: `Solo ejecutaste el ${ej}% del dinero para obras. ${s.t ? 'Pierdes aprobación y apoyo político' : `Desde el próximo periodo, menos de ${EJ_MIN}% te costará apoyo`}.` }); }
-    s.r = lim(s.r - .25 * m); s.con = lim(s.con + (aprob(s) - 45) * .012 * m);
+    if (ej < EJ_MIN) { if (s.t) mira(s, `Solo ejecutaste el ${ej}% del dinero para obras`, () => aplica(s, `A-${r1(1 + (EJ_MIN - ej) / 30 * 4)} c-${s.ni === 2 ? 6 : 3}`)); n.push({ m: 1, c: s.t ? 1 : 0, t: `Solo ejecutaste el ${ej}% del dinero para obras. ${s.t ? 'Pierdes aprobación y apoyo político' : `Desde el próximo periodo, menos de ${EJ_MIN}% te costará apoyo`}.` }); }
+    mira(s, 'Pasa el tiempo sin líos nuevos', () => s.r = lim(s.r - .25 * m)); mira(s, aprob(s) > 45 ? 'Te respaldan porque la gente te aprueba' : 'Se alejan porque la gente no te aprueba', () => s.con = lim(s.con + (aprob(s) - 45) * .012 * m));
     s.m.h.push([r1(aprob(s)), r2(s.p)]);
     if (s.r >= 100) return fin(s, 'fiscalia', n);
-    if (s.r > 55 && azar(s) < (s.r - 55) / 100) { aplica(s, 'A-7 h-8 r-8'); n.push({ m: 1, t: 'La Fiscalía abre una investigación por tus contratos.' }); }
+    if (s.r >= FISCAL) { mira(s, 'Investigación de la Fiscalía', () => aplica(s, 'A-7 h-8 r-8')); n.push({ m: 1, t: `La Fiscalía abre una investigación: tu riesgo legal pasó de ${FISCAL}.` }); }
+    else if (s.r >= FISCAL - 15) n.push({ m: 1, t: `La Fiscalía mira tus contratos. Si tu riesgo legal llega a ${FISCAL}, abre una investigación.` });
     // Vacancia en dos pasos: primero se presenta la moción y recién en el cierre siguiente se vota
     if (s.con < VACA && s.mocion) return fin(s, 'vacancia', n);
     if (s.mocion && s.con >= VACA) n.push({ m: 0, t: 'La moción de vacancia no juntó los votos.' });
@@ -422,10 +518,10 @@
     x.m = { ...w, entra: r2(w.entra), sale: r2(w.sale), q1: [0, 1, 2, 3].map(i => Math.round(media(s, i))), z: s.zonas.map(z => [z.id, Math.round(z.a)]), obras: s.obras.filter(o => o.lista).map(o => [o.n, o.lugar, o.pos]), r: Math.round(s.r), con: Math.round(s.con), ultimo: periodos(s, w.h.length - 1) };
     s.tray.push(x); return x;
   }
-  function fin(s, motivo, n) { registra(s, motivo); s.noticias = n || []; s.fase = 'fin'; s.motivo = motivo; s.h = lim(s.h - 15); return { n: n || [], fin: motivo }; }
+  function fin(s, motivo, n) { registra(s, motivo); s.noticias = n || []; s.fase = 'fin'; s.motivo = motivo; mira(s, 'Dejas el cargo antes de tiempo', () => s.h = lim(s.h - 15)); return { n: n || [], fin: motivo }; }
   function balance(s) {
     const x = registra(s, 'completo');
-    s.h = lim(s.h + (x.cumplida ? 8 : -9) + (x.aprob - 50) * .35 + Math.min(6, s.hechas));
+    mira(s, x.cumplida ? 'Cumpliste tu promesa' : 'No cumpliste tu promesa', () => s.h = lim(s.h + (x.cumplida ? 8 : -9))); mira(s, 'Balance de tu mandato', () => s.h = lim(s.h + (x.aprob - 50) * .35 + Math.min(6, s.hechas)));
     s.puede = s.ni < C.NIVELES.length - 1 && x.aprob >= 45 && s.h >= 30; s.fase = 'balance';
     if (s.ni === C.NIVELES.length - 1) { s.fase = 'fin'; s.motivo = 'legado'; }
   }
@@ -459,5 +555,5 @@
     if (!s.elec.gana) { s.fase = 'fin'; s.motivo = 'derrota'; s.elec = null; return; }
     const t = s.elec.t; s.votoGanado = Math.round(t * 10) / 10; s.r *= .7; s.promesa = s.nuevaProm; s.elec = null; abreNivel(s, s.ni + 1, 52 + (t - 50) * .8);
   }
-  g.MOTOR = { ejecucion, EJ_MIN, VACA, FIRMAS, firmas, votoSi, DEFENSA, defiende, estilo, responde, contesta, cierraDebate, inaugura, avance, FIESTA, genero, votos, plazo, cargoDe, MODOS, R, lugares, nuevo, empieza, atiende, atiendeAccidente, defA, decide, obrasEn, construye, termina, retira, campana, eventoCampana, prometeCampana, juegaCampana, eleccion, trasEleccion, intencion, aprob, media, calidad, nivel, turnos, mt, periodo, fecha, soles, resumen, topeObras, migra, foto, cambios, prob, zdef, zest, defP, defD, pon };
+  g.MOTOR = { ejecucion, EJ_MIN, VACA, FIRMAS, firmas, votoSi, DEFENSA, defiende, estilo, responde, contesta, cierraDebate, inaugura, avance, FIESTA, genero, votos, plazo, cargoDe, MODOS, R, lugares, nuevo, empieza, atiende, atiendeAccidente, defA, decide, obrasEn, construye, termina, retira, campana, eventoCampana, prometeCampana, juegaCampana, eleccion, trasEleccion, intencion, aprob, media, calidad, nivel, turnos, mt, periodo, fecha, soles, resumen, preve, topeObras, migra, foto, cambios, causas, pinta, FALLA, FISCAL, candidatos, nombra, falta, nomT, puesto, rango, informe, despide, gasta, texto, areaDe, zdef, zest, defP, defD, pon };
 })(globalThis);
