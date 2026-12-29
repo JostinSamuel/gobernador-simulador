@@ -3,6 +3,7 @@
 //   e gerente capaz     s gasto en el servicio     v vecinos de tu lado     p apoyo político     h reputación
 //   l riesgo legal bajo j obras ejecutadas         o obras entregadas       k promesa cumplida
 //   e y s llevan el número del tema (0 a 3) cuando el asunto no tiene uno propio.
+//   g el gerente del audio es honrado           d la obra tuvo licitación (solo en crisis.js)
 //   x lo que nadie controla (lluvias, precios de afuera): solo ahí queda la suerte.
 // La exigencia sale del tercer dato de la opción: mientras más bajo, más pide (ver `pide` en motor.js). '' = siempre sale bien.
 (function (g) {
@@ -30,8 +31,9 @@
   };
   const pone = (x, id = x.id) => x.op.forEach((o, i) => { o.cau = o[2] >= 1 ? '' : o[7] ?? (T[id] || [])[i]; });
   for (const N of [...C.DISTRITOS, ...C.NIVELES.slice(1)]) for (const k of ['problemas', 'decisiones', 'accidentes']) (N[k] || []).forEach(x => pone(x));
+  if (g.CRISIS) g.CRISIS.LISTA.forEach(x => pone(x));
   C.campana.forEach(x => pone(x)); for (const k in C.historial) pone(C.historial[k], k);
   ['j', 'v', 'h v'].forEach((t, i) => RV.RESPUESTAS[i].cau = t);
   // Qué hacer cuando falta algo
-  g.CAUSAS = { AYUDA: { e: 'Cambia a quien dirige el servicio o espera a que gane experiencia.', s: 'Sube el gasto en la sección Equipo.', v: 'Atiende problemas e inicia obras.', p: 'Haz acuerdos y sube tu aprobación.', h: 'Cumple y da la cara.', l: 'Baja solo con el tiempo, si no te metes en líos.', j: 'Empieza más obras.', o: 'Entrega más obras.', k: 'No la cumpliste.', x: '' } };
+  g.CAUSAS = { AYUDA: { e: 'Cambia a quien dirige el servicio o espera a que gane experiencia.', s: 'Sube el gasto en la sección Equipo.', v: 'Atiende problemas e inicia obras.', p: 'Haz acuerdos y sube tu aprobación.', h: 'Cumple y da la cara.', l: 'Baja solo con el tiempo, si no te metes en líos.', j: 'Empieza más obras.', o: 'Entrega más obras.', k: 'No la cumpliste.', g: 'Un informe sobre tu equipo te lo habría dicho antes.', d: 'Las obras directas son rápidas, pero no tienen cómo defenderse.', x: '' } };
 })(globalThis);

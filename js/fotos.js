@@ -35,7 +35,7 @@
     escuela: () => edificio('#f3d489', 'COLEGIO', '#c8322a') + linea('M30 160V34', '#d9a93a', 5) + caja(32, 36, 12, 24, '#d01f2e') + caja(44, 36, 12, 24, '#fff') + caja(56, 36, 12, 24, '#d01f2e'),
     tren: () => cerro + caja(0, 122, 320, 12, '#a9b0ac') + [30, 120, 210, 296].map(x => caja(x - 8, 134, 16, 34, '#8b9591')).join('') + masa('M10 120V86Q10 78 20 78H262Q296 82 306 120Z', '#fffaf0') + caja(10, 106, 292, 7, '#c8322a') + ventanas(26, 86, 7, 1, 24, 15, 33, 0, '#12343b')
   };
-  const TIPO = { asfalto: 'pista', arboles: 'parque', parque_bolsillo: 'parque', bolsillo: 'parque', parquezonal: 'parque', central: 'camaras', centro_monitoreo: 'camaras', penal: 'comisaria', muro: 'escaleras', muros: 'escaleras', talud: 'escaleras', hidrantes: 'bomberos', defensa: 'rio', dique: 'rio', sendero: 'lomas', hospitales: 'hospital', escuelas: 'escuela' };
+  const TIPO = { asfalto: 'pista', pavimento: 'pista', arboles: 'parque', parque_bolsillo: 'parque', bolsillo: 'parque', parquezonal: 'parque', central: 'camaras', centro_monitoreo: 'camaras', penal: 'comisaria', muro: 'escaleras', muros: 'escaleras', talud: 'escaleras', hidrantes: 'bomberos', defensa: 'rio', dique: 'rio', sendero: 'lomas', hospitales: 'hospital', escuelas: 'escuela' };
   const tipoDe = id => { const k = id.replace(/^o_/, ''), t = TIPO[k] || k; return FONDO[t] ? t : 'parque'; };
 
   // El grupo: tú al centro con la insignia del cargo y vecinos a los lados. Cambian de una foto a otra.

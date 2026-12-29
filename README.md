@@ -11,6 +11,7 @@ Para empezar buscas tu distrito por nombre, por sector o en el mapa de Lima. El 
 1. **Campaña y juramentación.** Haces una promesa, eliges alcalde o alcaldesa y juras, con tu voz o con un botón. Como alcalde recibes la medalla; en la presidencia, la banda. La ceremonia se repite en cada cargo nuevo.
 2. **Agenda.** Cada semestre hay una decisión obligatoria y varios problemas en el mapa. Los pendientes salen sobre el mapa, uno por uno en el celular y en fila en la computadora. Al elegir una opción, el mapa y las cifras de arriba muestran cómo quedaría todo. Nada se ejecuta hasta que firmas la resolución, con tu trazo o con el botón, y el sello te dice cómo salió. Antes de elegir ves el costo, qué pide cada opción, si lo tienes y qué va a cambiar. Las decisiones no se sortean: si algo sale mal, el juego dice por qué. La suerte queda solo para lo que nadie controla, como las lluvias o los accidentes. En Lima y la presidencia cada turno dura un año.
 3. **Obras.** Inicias hasta 3 por semestre, o 6 por año en los cargos superiores. No gastan agenda. Las obras grandes van a votación. La sección Obras muestra el avance de cada una en porcentaje.
+   **Pavimentar calles** se hace a mano: eliges las cuadras en el mapa, tocándolas, arrastrando o con el tramo sugerido. Ves el costo, los vecinos beneficiados y quién va a reclamar antes de decidir. Rinden más las cuadras seguidas, con más casas y cerca de colegios, mercados o postas. Se puede hasta dos veces por semestre y usa el mismo cupo de obras. El asfalto avanza cuadra por cuadra, se queda en el mapa y se gasta: si no le das mantenimiento, vuelven los huecos. Solo existe en el distrito.
 4. **Ejecución de obras y revocatoria.** Si cierras un periodo con menos del 30% del dinero para obras ejecutado, pierdes aprobación y apoyo. Si además los vecinos juntan firmas del 25% de los electores, hay consulta de revocatoria y puedes perder la alcaldía. Se evita empezando obras, subiendo la aprobación o ganando la consulta. En la presidencia no hay revocatoria: el riesgo es la vacancia, que se anuncia un periodo antes.
 5. **Equipo.** Al empezar cada mandato eliges quién dirige cada servicio: un técnico, alguien de confianza o la cuota de una bancada. De su capacidad dependen muchas decisiones y que las obras no se atrasen. Sus defectos aparecen con el tiempo o si pides un informe. En la misma pestaña decides cuánto gastar en cada servicio.
 6. **Cierre del periodo.** Cada subida o bajada sale con sus causas y cuánto pesó cada una.
@@ -21,7 +22,8 @@ Para empezar buscas tu distrito por nombre, por sector o en el mapa de Lima. El 
 11. **Tu rival.** Un personaje inventado te critica al cerrar cada periodo, según lo que hiciste mal. Puedes responderle sin gastar agenda. Mientras más fuerte llega a la campaña, menos votos tienes.
 12. **Debate.** Antes de cada elección respondes cuatro ataques sobre tu propia gestión y haces una pregunta, con 20 segundos por respuesta. No hay azar: ganan las respuestas ciertas. También se puede jugar sin reloj.
 13. **Ingresos.** Cada pendiente que resuelves hace entrar una parte del dinero del periodo, y el resto llega al cierre. En la sección Ingresos ves de dónde sale, haces gestiones para conseguir más (2 por semestre en el distrito, 3 por año después) y sigues las metas que premia el Ministerio de Economía. El dinero rápido casi siempre cuesta aprobación, reputación o ingresos futuros.
-14. **Sonidos.** Notas cortas y suaves avisan logros, pérdidas, votaciones, inauguraciones, accidentes y elecciones. El botón del parlante los apaga, y el juego recuerda tu elección.
+14. **Crisis.** Después del primer año, una o dos veces por mandato (hasta tres si gobiernas mal), salta una ventana de último minuto con una escena animada: audio filtrado, allanamiento, reportaje, extorsión, desalojo, desastre, un aliado que se voltea y, en la presidencia, paro, renuncia del gabinete o pedido de vacancia. La noticia ya cuesta algo al aparecer y tienes 15 segundos para decidir (20 en los desastres); si no respondes, pasa lo peor. No hay sorteo en el resultado: ves de qué depende cada opción, pero no si te alcanza. Lo que tapas vuelve en la campaña. El allanamiento llega solo con riesgo legal crítico. También se puede jugar sin reloj.
+15. **Sonidos.** Notas cortas y suaves avisan logros, pérdidas, votaciones, inauguraciones, accidentes y elecciones. El botón del parlante los apaga, y el juego recuerda tu elección.
 
 La partida se guarda sola en el navegador. No hay servidor ni base de datos.
 
@@ -43,9 +45,13 @@ Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chr
 | `js/distritos-lima.js` | Los otros 37 distritos: zonas, temas locales y decisiones propias. |
 | `js/contenido.js` | Lima, la presidencia, la campaña, los perfiles y las bancadas. |
 | `js/motor.js` | Las reglas. No toca la pantalla. Ahí está también la votación del concejo y del Congreso (`votos`). |
+| `js/calles.js` | Las cuadras que se pueden pavimentar: cómo está cada una, cuánto cuesta, a quién beneficia y qué tramo conviene. |
 | `js/mapa.js` | El dibujo del mapa. |
 | `js/vida.js` | Vehículos, semáforos, personas, árboles y accidentes en 3D sobre el mapa. |
 | `js/ceremonia.js` | La juramentación al asumir cada cargo y las inauguraciones. |
+| `js/crisis.js` | Los textos y números de las crisis. Cuándo salen se decide en `js/motor.js` (`abreCrisis`, `planeaCrisis`). |
+| `js/escenas.js` | Los dibujos animados de cada crisis. El movimiento está al final de `estilo.css`. |
+| `js/ultimominuto.js` | La ventana de las crisis, con su reloj. |
 | `js/rival.js` | Los textos del rival: nombres, estilos, críticas y respuestas. |
 | `js/causas.js` | De qué depende cada opción: gerente, gasto, vecinos, apoyo político, reputación y más. |
 | `js/gerentes.js` | Los textos y números de los gerentes: tipos, virtudes y defectos. |
@@ -82,6 +88,7 @@ Las reglas ya se calculan por mes. En `js/motor.js`, `MODOS.detallada` define tu
 - Inspirados en noticias: los temas propios de cada distrito, como la extorsión en San Juan de Lurigancho o el colapso del desagüe de 2026 en Villa El Salvador. Los sucesos concretos del juego y sus lugares son inventados.
 - Reales: las fuentes de ingreso. Predial, alcabala, impuesto vehicular (va a la provincia) y arbitrios siguen la Ley de Tributación Municipal (D.S. 156-2004-EF). También existen el FONCOMUN, el Programa de Incentivos y las obras por impuestos.
 - Simplificados: cuánto pesa cada fuente es aproximado; el caso base parte de un informe del MEF sobre Chorrillos (2012-2014). En obras por impuestos, la empresa ejecuta la obra y aquí se ve como dinero. El FONCOMUN tiene reglas de uso que el juego no aplica. El premio real del Programa de Incentivos es anual y sus metas cambian cada año.
+- Inventado: qué cuadras son de tierra, tienen huecos o están bien. Se reparten según el puntaje de pistas de cada zona y cambian en cada partida. Los precios por metro son aproximados. Que las avenidas grandes no se elijan es una regla del juego.
 - Inventados: el rival, bancadas, puntajes de cada zona, montos del presupuesto, personajes, gerentes y lo que pide cada opción.
 
 Datos de mapa: © colaboradores de OpenStreetMap y Overture Maps Foundation (ODbL). Relieve: Terrain Tiles en AWS.

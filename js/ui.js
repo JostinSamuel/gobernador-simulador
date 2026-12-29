@@ -19,7 +19,7 @@
     if (M.lugares[N.fuente]) return true;
     try {
       const c = await MAPA.lee(`datos/${N.fuente}.json`), L = {}; for (const z in c.sitios) { L[z] = {}; for (const k in c.sitios[z]) L[z][k] = c.sitios[z][k].map(x => [x[0], x[1]]); }
-      for (const k in N.puntos || {}) for (const z in N.puntos[k]) L[z][k] = N.puntos[k][z]; M.lugares[N.fuente] = L; return true;
+      for (const k in N.puntos || {}) for (const z in N.puntos[k]) L[z][k] = N.puntos[k][z]; M.lugares[N.fuente] = L; CALLES.carga(N.fuente, c); return true;
     } catch (x) { console.warn(x); return false; }
   }
   const sinMapa = N => pon(`<h2>No cargó el mapa de ${e(N.corto)}</h2><p>Revisa tu conexión y vuelve a intentar.</p><div class="pie"><button class="btn" data-a="r">Volver al inicio</button></div>`, { r: () => { s = null; hud(); inicio(); fondo(); } });
@@ -55,7 +55,7 @@
   const logros = (v, bien, mal) => v === 'si' ? `Resultado: ${bien}` : v === 'no' ? `Así como estás: ${mal}<br>Con todo listo: ${bien}` : `Si sale bien: ${bien}<br>Si sale mal: ${mal}`;
 
   function margen() {
-    const m = chico(), v = vista(), alto = panel.offsetHeight, abajo = m || ['mapa', 'decidir', 'papel'].includes(v);
+    const m = chico(), v = vista(), alto = panel.offsetHeight, abajo = m || ['mapa', 'decidir', 'papel', 'calles'].includes(v);
     marco.style.setProperty('--abajo', (abajo ? alto + (m && !barra.hidden ? barra.offsetHeight : 0) : 0) + 'px');
     MAPA.margen(m ? { top: s && s.zonas ? 140 : 20, left: 14, right: 14, bottom: alto + (barra.hidden ? 0 : barra.offsetHeight) + 8 }
       : abajo ? { top: 100, left: 30, right: v === 'mapa' ? 130 : 30, bottom: alto + 24 } : { top: 130, left: 30, right: v === 'tab' ? 550 : 440, bottom: 40 });
@@ -115,7 +115,7 @@
     ['La basura lleva días en la vereda.', 'Limpian, aunque el fin de semana se olvidan.', 'Da gusto lo limpio que está.'],
     ['Para llegar hay que esquivar huecos.', 'La pista aguanta, pero ya pide mantenimiento.', 'Hasta los taxistas elogian la pista.'],
     ['Aquí no hay ni una banca con sombra.', 'Está bien, pero faltan árboles y luz.', 'Venimos todas las tardes, está hermoso.']];
-  function sale() { VIDA.abre(null); ponVista(''); }
+  function sale() { MAPA.calles(null); VIDA.abre(null); ponVista(''); }
   function lugar(i) {
     if (!s || s.fase !== 'gestion' || ocupado || sinEquipo()) return; const l = publicos()[i], z = M.zest(s, l.z), N = M.nivel(s), an = Math.max(.1, Math.min(1, (z.q[0] + z.q[3] - 30) / 90));
     const orden = z.q.map((q, k) => [q, k]).sort((a, b) => a[0] - b[0]), voz = ([q, k]) => VOCES[k][q < 40 ? 0 : q < 60 ? 1 : 2], pr = s.prob.find(p => p.z === l.z && !p.hecho), ob = s.obras.find(o => o.z === l.z);
@@ -136,6 +136,22 @@
     if (!hayAccidente() || ocupado || sinEquipo() || vista() === 'papel') return; const d = M.defA(s), p = s.inc;
     decidir({ n: d.n, t: M.pon(s, d.t, p), op: d.op, z: p.z, dim: 2, pos: p.pos, lugar: p.lugar, no: d.no, hace: i => M.atiendeAccidente(s, i) });
   }
+  // ---------- crisis ----------
+  // Salta unos segundos después de volver al mapa, para que sorprenda. Si el jugador cierra el periodo antes, aparece ahí: no se puede esquivar.
+  let relojCrisis = 0;
+  function esperaCrisis() {
+    clearTimeout(relojCrisis); if (!M.tocaCrisis(s)) return; const x = s, t = s.t;
+    relojCrisis = setTimeout(() => { if (s !== x || s.t !== t || s.fase !== 'gestion') return; if (ocupado || document.hidden || !['mapa', 'tab'].includes(vista())) return esperaCrisis(); crisis(); }, s.cris.visto ? 600 : 2000 + Math.random() * 3500);
+  }
+  function crisis(sigue) {
+    if (ocupado || !M.tocaCrisis(s, true)) return false; clearTimeout(relojCrisis); const nueva = !s.cris.visto, a = M.foto(s), golpe = M.estalla(s), x = M.crisis(s), y = x.quien; if (nueva) { refresca(); animaHud(M.cambios(s, a, M.foto(s))); } if (x.pos) MAPA.vuela(x.pos); ocupado = true;
+    ULTIMOMINUTO.abre({ ...x, cara: y && rasgos(y) }, { golpe: efs(golpe), plata: o => M.soles(s, o[1]), puede: o => o[1] <= s.p, alTerminar: () => { ocupado = false; if (M.falta(s) < 0 && sigue && !s.jaque) return sigue(); sel = 0; regresa(); },
+      elige: i => {
+        const b = M.foto(s), r = M.enfrenta(s, i); if (!r) return null; const l = M.cambios(s, b, M.foto(s)), malo = r.cau.find(c => !c.ok); refresca(); animaHud(l); setTimeout(() => SONIDO.toca(!r.ok ? 'falla' : r.cau.length ? 'logro' : 'mensaje'), 350);
+        return { ok: r.ok, tarde: r.tarde, seguro: !r.cau.length && !r.tarde, html: `<p><b>${e(r.txt)}</b></p>${malo ? `<p class="porque"><b>Por qué falló:</b> ${M.FALLA[malo.k]}. ${CAUSAS.AYUDA[malo.k]}</p>` : ''}${r.cau.length ? `<ul class="pide">${r.cau.map(c => requisito(c, c.ok)).join('')}</ul>` : ''}
+          <ul class="efectos">${l.map(c => linea(c.n, dif(c), c.bueno)).join('') || '<li>Ningún indicador cambió.</li>'}</ul>${r.moc ? `<p class="nota mal">Piden sacarte del cargo. Si cierras este periodo con menos de ${M.vaca(s)}% de apoyo, se acabó. Tienes ${Math.round(s.con)}%.</p>` : ''}${r.tapa ? '<p class="nota mal">Esto puede volver en tu próxima campaña.</p>' : ''}` };
+      } }); return true;
+  }
   function pinta(nuevos) {
     if (!s || !s.zonas) return; const N = M.nivel(s); MAPA.pinta(vals());
     const caso = vista() === 'mapa' && pendientes()[sel], marcada = u => caso && caso.pos && caso.id === u ? ' sel' : '', toca = (u, f) => () => { const i = pendientes().findIndex(c => c.id === u); if (chico() && vista() === 'mapa' && i >= 0 && i !== sel) { sel = i; agenda(); } else f(); };
@@ -143,7 +159,12 @@
       ...s.prob.filter(p => !p.hecho).map(p => ({ pos: p.pos, clase: 'prob' + (nuevos ? ' nuevo' : '') + marcada(p.uid), html: `<span>${ico(N.iconos[p.dim])}</span>`, titulo: `${M.defP(s, p).n}, ${p.lugar}`, toca: toca(p.uid, () => problema(p.uid)) })),
       ...(hayAccidente() ? [{ pos: s.inc.pos, clase: 'prob choque' + marcada('inc'), html: `<span>${ico('choque')}</span>`, titulo: `${M.defA(s).n}, ${s.inc.lugar}`, toca: toca('inc', suceso) }] : []),
       ...publicos().map((l, i) => ({ pos: l.pos, clase: 'lug', centro: true, html: `<span>${ico(TIPO[l.tipo][0])}</span>`, titulo: `Visitar ${l.n}`, toca: () => lugar(i) }))]);
-    MAPA.vias(s.obras); VIDA.estado(Object.fromEntries(s.zonas.map(z => [z.id, z]))); VIDA.accidente(hayAccidente() ? { pos: s.inc.pos, moto: M.defA(s).moto } : null);
+    pintaCuadras(); MAPA.vias(s.obras); VIDA.estado(Object.fromEntries(s.zonas.map(z => [z.id, z]))); VIDA.accidente(hayAccidente() ? { pos: s.inc.pos, moto: M.defA(s).moto } : null);
+  }
+  // Calles de tierra, en obra y pavimentadas. Mientras se elige, también las demás cuadras de esa zona.
+  function pintaCuadras() {
+    const N = M.nivel(s); if (N.id !== 'distrito' || !CALLES.redes[N.fuente]) return MAPA.cuadras([]); const E = CALLES.estados(s), R = CALLES.arma(N.fuente), l = [];
+    for (const i in E) { const o = R.cu[i], e = E[i]; if (e !== 'b' && e !== 'h' || plan && o.z === plan.z) l.push({ id: o.id, l: o.l, e, z: o.z }); } MAPA.cuadras(l);
   }
   function refresca(n) { hud(); pinta(n); guarda(); }
 
@@ -251,7 +272,8 @@
   // ---------- tu equipo ----------
   const sinEquipo = () => s && s.fase === 'gestion' && !s.jura && M.falta(s) >= 0;
   // El dibujo sale del nombre, así cada persona se ve siempre igual
-  const cara = y => { const h = [...y.n].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7), q = (l, d) => l[Math.floor(h / d) % l.length]; return `<svg class="cara" viewBox="-86 146 172 172" aria-hidden="true">${CEREMONIA.persona({ mujer: y.gen === 'm', piel: q(['#c98a5e', '#a86b43', '#e0b08a', '#8a5636'], 1), pelo: q(['#1f1512', '#3b2a20', '#5a5048', '#2a1a16'], 5), traje: q(['#0b7f95', '#7a4a8c', '#0d7a5f', '#8a5a1c', '#22405c'], 23) })}</svg>`; };
+  const rasgos = y => { const h = [...y.n].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7), q = (l, d) => l[Math.floor(h / d) % l.length]; return { mujer: y.gen === 'm', piel: q(['#c98a5e', '#a86b43', '#e0b08a', '#8a5636'], 1), pelo: q(['#1f1512', '#3b2a20', '#5a5048', '#2a1a16'], 5), traje: q(['#0b7f95', '#7a4a8c', '#0d7a5f', '#8a5a1c', '#22405c'], 23) }; };
+  const cara = y => `<svg class="cara" viewBox="-86 146 172 172" aria-hidden="true">${CEREMONIA.persona(rasgos(y))}</svg>`;
   const capac = y => { const [a, b] = M.rango(y); return `<div class="capac"><span>Capacidad</span><b class="num">${a === b ? a : `${a} a ${b}`}</b><div class="barra"><i style="margin-left:${a === b ? 0 : a}%;width:${a === b ? a : b - a}%;background:${a === b ? MAPA.color(a) : 'var(--mar)'}"></i></div></div>`; };
   const quien = y => `<span class="quien">${cara(y)}<span><b>${e(y.n)}</b><small>${e(M.nomT(s, y))}</small></span></span>`;
   const virtud = (y, i) => `<p class="nota">${e(M.texto(s, GERENTES.VIRTUDES[y.vir].n, i, y))}.</p>`;
@@ -303,7 +325,7 @@
   function pendientes() {
     const l = [], N = M.nivel(s), R = s.rev;
     if (R && (R.fase === 'firmas' || R.fase === 'consulta')) l.push({ id: 'rev', n: R.fase === 'firmas' ? 'Juntan firmas para revocarte' : 'Consulta de revocatoria', d: 'Todo el distrito', no: R.fase === 'firmas' ? `Si cierras hoy: ${M.firmas(s)}% de ${M.FIRMAS}% necesario` : 'Se vota al cerrar este periodo', b: 'Ver qué hacer', f: revocatoria, aparte: true });
-    if (s.mocion) l.push({ id: 'moc', n: 'Moción de vacancia', d: grupo(), no: `Necesitas ${M.VACA}% de apoyo y tienes ${Math.round(s.con)}%`, b: 'Ver los votos', f: concejo, aparte: true });
+    if (s.mocion) l.push({ id: 'moc', n: 'Moción de vacancia', d: grupo(), no: `Necesitas ${M.vaca(s)}% de apoyo y tienes ${Math.round(s.con)}%`, b: 'Ver los votos', f: concejo, aparte: true });
     if (hayAccidente()) l.push({ id: 'inc', n: M.defA(s).n, d: `Acaba de pasar en ${s.inc.lugar}`, no: 'Si lo dejas: ' + llano(M.resumen(s, M.defA(s).no, 2)), pos: s.inc.pos, f: suceso, aparte: true });
     if (!s.dec.hecha) l.push({ id: 'dec', n: M.defD(s).n, d: { distrito: 'Todo el distrito', lima: 'Toda la ciudad', pais: 'Todo el país' }[N.id], no: `Obligatoria para cerrar el ${NOTURNO()}`, f: decision });
     for (const p of s.prob) if (!p.hecho) { const d = M.defP(s, p), z = M.zdef(s, p.z).n; l.push({ id: p.uid, n: d.n, d: p.lugar === z ? z : `${p.lugar}, ${z}`, no: 'Si lo dejas: ' + llano(M.resumen(s, d.no, p.dim)), pos: p.pos, f: () => problema(p.uid) }); }
@@ -318,19 +340,19 @@
   }
   function agenda() {
     if (M.falta(s) >= 0) return equipo(); const cobro = M.cobra(s); if (cobro) { guarda(); setTimeout(() => avisaCobro(cobro), 60); }
-    esperaAccidente(); MAPA.elige(''); const N = M.nivel(s), pr = s.promesa, zp = M.zest(s, pr.z), turno = NOTURNO(), L = pendientes(); let c = '', h = '';
+    esperaAccidente(); esperaCrisis(); MAPA.elige(''); const N = M.nivel(s), pr = s.promesa, zp = M.zest(s, pr.z), turno = NOTURNO(), L = pendientes(); let c = '', h = '';
     if (tab === 'lugares' && N.id !== 'distrito' || tab === 'mas' && !chico()) tab = 'agenda';
     if (tab === 'agenda') return mapaAgenda(L, turno);
     const promesa = `<p class="nota ${zp.q[pr.dim] >= pr.meta ? '' : 'mal'}">Tu promesa: ${e(pr.n)}. Va en ${Math.round(zp.q[pr.dim])} de ${pr.meta}.</p>`;
     if (tab === 'lugares') { h = 'Lugares'; c = `<p>Entra a un lugar para ver cómo vive la gente alrededor.</p><div class="lista">${publicos().map((l, i) => `<button class="fila" data-a="lugar" data-v="${i}"><span class="ico" style="background:var(--mar)">${ico(TIPO[l.tipo][0])}</span><span><b>${e(l.n)}</b><small>${e(M.zdef(s, l.z).n)}</small></span></button>`).join('')}</div>${botonCalles()}`; }
-    if (tab === 'mas') { h = 'Más'; c = `<div class="lista">${filaRev()}<button class="fila" data-a="tab" data-v="ingresos"><span class="ico" style="background:var(--mar)">${ico('moneda')}</span><span><b>Ingresos</b><small>${M.gestiones(s).some(g => g.libre) ? 'Puedes conseguir más dinero' : 'De dónde sale tu dinero'}</small></span></button>${filaBandeja()}${filaRival()}<button class="fila ${s.mocion ? 'accidente' : ''}" data-a="concejo"><span class="ico" style="background:var(--mar)">${ico('voto')}</span><span><b>${s.mocion ? 'Moción de vacancia' : grupo()}</b><small>${s.mocion ? `Necesitas ${M.VACA}% de apoyo y tienes ${Math.round(s.con)}%` : (v => `${v.favor} de ${v.n} están contigo${s.cj.b.some(b => b.deb) ? '. Tienes un compromiso pendiente' : ''}`)(M.votos(s))}</small></span></button>
+    if (tab === 'mas') { h = 'Más'; c = `<div class="lista">${filaRev()}<button class="fila" data-a="tab" data-v="ingresos"><span class="ico" style="background:var(--mar)">${ico('moneda')}</span><span><b>Ingresos</b><small>${M.gestiones(s).some(g => g.libre) ? 'Puedes conseguir más dinero' : 'De dónde sale tu dinero'}</small></span></button>${filaBandeja()}${filaRival()}<button class="fila ${s.mocion ? 'accidente' : ''}" data-a="concejo"><span class="ico" style="background:var(--mar)">${ico('voto')}</span><span><b>${s.mocion ? 'Moción de vacancia' : grupo()}</b><small>${s.mocion ? `Necesitas ${M.vaca(s)}% de apoyo y tienes ${Math.round(s.con)}%` : (v => `${v.favor} de ${v.n} están contigo${s.cj.b.some(b => b.deb) ? '. Tienes un compromiso pendiente' : ''}`)(M.votos(s))}</small></span></button>
       ${N.id === 'distrito' ? `<button class="fila" data-a="tab" data-v="lugares"><span class="ico" style="background:var(--mar)">${ico('arbol')}</span><span><b>Lugares</b><small>Visita parques, mercados y más</small></span></button>` : ''}</div>${promesa}${N.id === 'distrito' ? '' : botonCalles()}`; }
     if (tab === 'obras') { h = 'Obras'; c = listaObras(); }
     if (tab === 'zonas') { h = 'Zonas'; c = `${promesa}<p>Toca una zona, aquí o en el mapa, para ver cómo está y construir.</p>${cupo()}<div class="lista">${s.zonas.slice().sort((a, b) => a.a - b.a).map(z => `<button class="fila" data-a="zona" data-v="${z.id}"><span class="ico num" style="background:${MAPA.color(z.a)};color:${z.a > 42 && z.a < 72 ? 'var(--tinta)' : '#fff'}">${Math.round(z.a)}</span><span><b>${e(M.zdef(s, z.id).n)}</b><small>Lo más bajo: ${N.temas[z.q.indexOf(Math.min(...z.q))].toLowerCase()}</small></span></button>`).join('')}</div>`; }
     if (tab === 'ingresos') { h = 'Ingresos'; c = tabIngresos(turno); }
     if (tab === 'gasto') { h = 'Equipo'; c = tabEquipo(turno); }
     pon(`<h2>${h}</h2>${c}`, {
-      tab: t => { tab = t; agenda(); }, zona, concejo, rival, revocatoria, bandeja, invitacion, todas, verobra, lugar: i => lugar(+i), calles: () => { VIDA.activa(!VIDA.on); agenda(); }, plan: v => { M.gasta(s, +v[0], +v[1]); guarda(); const y = panel.scrollTop; agenda(); panel.scrollTop = y; }, informe, cambia, gestion
+      tab: t => { tab = t; agenda(); }, zona, concejo, rival, revocatoria, bandeja, invitacion, todas, verobra, pav: z => pavimentar(z), cuida: u => { const a = M.foto(s), r = M.cuida(s, +u); if (!r) return; SONIDO.toca('logro'); const y = panel.scrollTop; refresca(); animaHud(M.cambios(s, a, M.foto(s))); agenda(); panel.scrollTop = y; }, lugar: i => lugar(+i), calles: () => { VIDA.activa(!VIDA.on); agenda(); }, plan: v => { M.gasta(s, +v[0], +v[1]); guarda(); const y = panel.scrollTop; agenda(); panel.scrollTop = y; }, informe, cambia, gestion
     }); dibujaBarra(); if (ponVista('tab')) MAPA.encuadra(700);
   }
   const botonCalles = () => `<button class="btn sec" data-a="calles">${VIDA.on ? 'Apagar' : 'Encender'} el movimiento en las calles</button><p class="chico gris">Apágalo si el mapa va lento en tu equipo.</p>`;
@@ -414,7 +436,7 @@
     ocupado = true; guarda(); let n = 0; const paso = () => { if (n > C.length) return muestra(); pon(`<h2>${e(titulo)}</h2>${lista(n)}`); n++; setTimeout(paso, n > C.length ? 650 : 480); }; paso();
   }
   function zona(id) {
-    if (!s || s.fase !== 'gestion' || ocupado || sinEquipo() || !s.zonas || ['decidir', 'papel'].includes(vista())) return; sale(); const z = M.zest(s, id), d = M.zdef(s, id), N = M.nivel(s); MAPA.elige(id);
+    if (!s || s.fase !== 'gestion' || ocupado || sinEquipo() || !s.zonas || ['decidir', 'papel', 'calles'].includes(vista())) return; sale(); const z = M.zest(s, id), d = M.zdef(s, id), N = M.nivel(s); MAPA.elige(id);
     const ob = M.obrasEn(s, id), pr = s.prob.filter(p => p.z === id && !p.hecho), mias = s.obras.filter(o => o.z === id), T = M.mt(s) === 6 ? ['este semestre', 'el próximo semestre'] : ['este año', 'el próximo año'];
     MAPA.vuela((pr[0] || ob[0] || mias[0] || {}).pos);
     pon(`<button class="volver" data-a="v">Volver</button><div><h2>${e(d.n)}</h2><p>Aprobación ${Math.round(z.a)}%. Lo que más les importa: ${N.temas[d.prio].toLowerCase()}.</p></div>
@@ -422,17 +444,54 @@
       ${pr.map(p => `<button class="fila" data-a="prob" data-v="${p.uid}"><span class="ico" style="background:var(--rojo)">${ico(N.iconos[p.dim])}</span><span><b>${e(M.defP(s, p).n)}</b><small>${e(p.lugar)}</small></span></button>`).join('')}
       ${mias.map(o => `<p class="nota">${e(o.n)}, ${e(o.lugar)}: ${o.lista ? 'terminada' : `${M.avance(o).p}% de avance`}.</p>`).join('')}
       <h3>Obras posibles</h3>${cupo()}${s.libres ? '' : '<p>Ya iniciaste el máximo de obras de este periodo. Vuelve en el siguiente.</p>'}<p class="chico gris">La licitación se atrasa si a quien dirige el servicio le falta capacidad. La adjudicación directa es rápida, pero sube tu riesgo legal y le gusta menos al ${s.ni === 2 ? 'Congreso' : 'concejo'}.</p>
+      ${tarjetaPav(id)}
       ${ob.map((o, i) => `<div class="op" style="cursor:default"><b>${e(o.n)}</b><span></span><span class="ef">${e(o.lugar)}. <span class="sube">${N.temas[o.dim]} +${o.d}</span></span>
         ${o.modos.map((m, j) => `<button class="btn sec" style="grid-column:1/-1;background:var(--papel)" data-a="obra" data-v="${i}${j}" ${m.c > s.p || !s.libres ? 'disabled' : ''}>${j ? 'Directa' : 'Licitación'}: ${M.soles(s, m.c)}, ${T[m.turnos - 1]}${m.vota ? (v => `<small class="va">${v.pasa ? `Ya tiene los votos: ${v.favor} a favor` : `Va a votación: te ${v.falta === 1 ? 'falta 1 voto' : `faltan ${v.falta} votos`}`}</small>`)(M.votos(s, { z: id, dim: o.dim, directa: !!j })) : ''}</button>`).join('')}</div>`).join('') || '<p>No quedan obras por hacer aquí.</p>'}`,
-      { v: regresa, prob: u => problema(+u), obra: v => { const o = ob[+v[0]], m = o.modos[+v[1]]; if (m.vota) return votacion(id, o, m); const a = M.foto(s), r = M.construye(s, id, o.id, o.modos[+v[1]].id); if (r) { MAPA.vuela(o.pos); tirada(o.n, r, regresa, a); } } });
+      { v: regresa, pav: z => pavimentar(z), prob: u => problema(+u), obra: v => { const o = ob[+v[0]], m = o.modos[+v[1]]; if (m.vota) return votacion(id, o, m); const a = M.foto(s), r = M.construye(s, id, o.id, o.modos[+v[1]].id); if (r) { MAPA.vuela(o.pos); tirada(o.n, r, regresa, a); } } });
+  }
+  // ---------- pavimentar: eliges las cuadras en el mapa ----------
+  // plan: { z, ids, pincel } mientras se eligen calles
+  let plan = null;
+  const tarjetaPav = z => { if (M.nivel(s).id !== 'distrito') return ''; const si = M.puedePavimentar(s); return `<button class="fila clave" data-a="pav" data-v="${z}" ${si ? '' : 'disabled'}><span class="ico" style="background:var(--tinta)">${ico('pista')}</span><span><b>Pavimentar calles</b><small>${si ? 'Eliges en el mapa qué cuadras arreglar' : s.libres ? `Ya iniciaste ${M.PAV.tope} en este ${NOTURNO()}` : 'Ya no te quedan obras en este periodo'}</small></span></button>`; };
+  // Pavimento terminado: cuánto le queda y cuánto cuesta cuidarlo
+  function asfaltos() {
+    const l = s.obras.filter(o => o.cu && o.lista); if (!l.length) return ''; const g = CALLES.GASTADA;
+    return `<h3>Tu asfalto</h3><div class="lista">${l.map(o => { const c = M.costoCuidar(o), v = Math.round(o.v); return `<div class="avance asfalto"><b>${e(o.lugar)}</b><span class="num">${v}%</span><div class="barra"><i style="width:${v}%;background:${v > g ? 'var(--bien)' : 'var(--rojo)'}"></i></div><small>${v > g ? 'En buen estado' : v ? '<span class="baja">Ya tiene grietas</span>' : '<span class="baja">Volvieron los huecos. Puedes pavimentar estas cuadras otra vez</span>'}.</small>${v && v <= 85 ? `<button class="btn sec" data-a="cuida" data-v="${o.uid}" ${c > s.p ? 'disabled' : ''}>Dar mantenimiento: ${M.soles(s, c)}</button>` : ''}</div>`; }).join('')}</div><p class="chico gris">Con gasto fuerte en ${e(M.nivel(s).planes[M.areaDe(s, 2)][0])}, en la sección Equipo, el asfalto dura mucho más.</p>`;
+  }
+  async function pavimentar(z, ids = []) {
+    if (!s || s.fase !== 'gestion' || ocupado || !M.puedePavimentar(s)) return; const N = M.nivel(s), zonas = s.zonas.slice().sort((a, b) => a.q[2] - b.q[2]); if (!z) z = zonas[0].id;
+    sale(); ocupado = true; const yo = s; pon('<h2>Midiendo las calles…</h2>'); try { CALLES.casas(N.fuente, await MAPA.lee(CALLES.redes[N.fuente].d.meta.edificios)); } catch (x) { console.warn(x); } ocupado = false; if (s !== yo) return;
+    const X = CALLES.zona(N.fuente, z), P = X.l.flatMap(o => o.l), caja = P.length ? P.reduce((b, p) => [[Math.min(b[0][0], p[0]), Math.min(b[0][1], p[1])], [Math.max(b[1][0], p[0]), Math.max(b[1][1], p[1])]], [[999, 999], [-999, -999]]) : null;
+    plan = { z, ids: ids.slice(), pincel: false, aviso: '' }; MAPA.marca([]); MAPA.elige(z);
+    const E = CALLES.estados(s), k = { t: 0, h: 0 }; X.l.forEach(o => { if (k[E[o.id]] != null) k[E[o.id]]++; });
+    // Abre donde está el tramo que más conviene, o donde ya elegiste
+    const foco = (ids.length ? ids : CALLES.sugiere(s, z, [], .4)).map(i => CALLES.cuadra(N.fuente, i).pos), centro = foco.length ? [0, 1].map(j => foco.reduce((t, p) => t + p[j], 0) / foco.length) : M.zdef(s, z).c;
+    const cambia = i => { plan.ids = plan.ids.includes(i) ? plan.ids.filter(x => x !== i) : [...plan.ids, i]; plan.aviso = ''; dibuja(); };
+    const modo = { z, caja, centro: centro || P[0], toca: (i, pasa) => { if (!plan || ocupado) return; if (!pasa) cambia(i); else if (!plan.ids.includes(i)) cambia(i); },
+      avenida: () => dice('Las avenidas grandes no se eligen aquí: el proyecto es para calles de barrio.'), fuera: y => { if (!plan || ocupado) return; if (plan.ids.length) dice(`Esa calle es de ${M.zdef(s, y).n}. Cada proyecto va en una sola zona.`); else pavimentar(y); } };
+    const dice = t => { if (plan) { plan.aviso = t; dibuja(); } };
+    function dibuja() {
+      const o = M.pavimento(s, z, plan.ids), n = o.cu.length, T = M.mt(s) === 6 ? ['1 semestre', '2 semestres'] : ['1 año', '2 años'], y = panel.scrollTop, otra = document.activeElement && panel.contains(document.activeElement) && document.activeElement.dataset.a; MAPA.elegidas(plan.ids);
+      const notas = [plan.aviso && `<p class="nota mal">${e(plan.aviso)}</p>`, o.tramos > 1 && `<p class="nota mal">Son ${o.tramos} tramos sueltos: mover la maquinaria suma ${M.soles(s, o.extra)}.</p>`, o.sitios.length && `<p class="nota">Pasa por ${e(o.sitios.slice(0, 3).map(x => x.n).join(', '))}: más aprobación.</p>`, n && o.queja.length && `<p class="nota mal">${e(o.queja.map(q => M.zdef(s, q).n).join(' y '))} ${o.queja.length > 1 ? 'están' : 'está'} peor y ${o.queja.length > 1 ? 'reclamarán' : 'reclamará'}: aprobación -3 allí.</p>`, n && o.n.b && `<p class="nota mal">${cuenta(o.n.b, 'cuadra ya está bien', 'cuadras ya están bien')}: arreglarlas casi no ayuda.</p>`].filter(Boolean).slice(0, 3).join('');
+      pon(`<div class="cabeza"><button class="atras" data-a="v" aria-label="Volver">${ico('atras')}</button><div><label class="enzona">Pavimentar en <select id="zpav">${zonas.map(q => `<option value="${q.id}" ${q.id === z ? 'selected' : ''}>${e(M.zdef(s, q.id).n)} (pistas ${Math.round(q.q[2])})</option>`).join('')}</select></label></div></div>
+        <div class="tinta"><span class="t">De tierra: ${k.t}</span><span class="h">Con huecos: ${k.h}</span><span class="b">Bien</span></div>
+        ${n ? `<div class="medidas" aria-live="polite"><div><small>${n === 1 ? 'Cuadra' : 'Cuadras'}</small><b class="num">${n}</b></div><div><small>Costo</small><b class="num ${o.c > s.p ? 'baja' : ''}">${M.soles(s, o.c)}</b></div><div><small>Vecinos</small><b class="num">${o.gente.toLocaleString('es-PE')}</b></div><div><small>Pistas</small><b class="num sube">+${o.d}</b></div><div><small>Aprobación</small><b class="num sube">+${o.a}</b></div></div>` : `<p>${MAPA.vivo ? 'Toca las calles que quieres pavimentar. Las cuadras seguidas y con más casas rinden más.' : 'Usa el tramo sugerido para elegir las calles.'}</p>`}
+        ${notas}<div class="utiles"><button class="btn sec" data-a="sug">${n ? 'Alargar el tramo' : 'Sugerir un tramo'}</button>${MAPA.vivo ? `<button class="btn sec" data-a="pin" aria-pressed="${plan.pincel}">${plan.pincel ? 'Mover el mapa' : 'Elegir arrastrando'}</button>` : ''}${n ? '<button class="btn sec" data-a="nada">Borrar</button>' : ''}</div>
+        ${n ? `<div class="dos">${o.modos.map((m, j) => `<button class="btn ${j ? 'sec' : ''}" data-a="ya" data-v="${j}" ${m.c > s.p ? 'disabled' : ''}>${j ? 'Directa' : 'Licitación'}: ${M.soles(s, m.c)}<small>${T[m.turnos - 1]}${m.vota ? ', va a votación' : ''}${j ? ', riesgo legal +13' : ''}</small></button>`).join('')}</div>` : ''}`, {
+        v: () => { plan = null; regresa(); pinta(); }, nada: () => { plan.ids = []; plan.aviso = ''; dibuja(); }, pin: () => { plan.pincel = !plan.pincel; MAPA.pincel(plan.pincel); dibuja(); },
+        sug: () => { const c = n ? o.c + .5 : 1.2, l = CALLES.sugiere(s, z, plan.ids, Math.min(s.p, c)); if (l.length === plan.ids.length) return dice(s.p < c ? 'No te alcanza para más cuadras.' : 'No quedan más cuadras malas cerca.'); plan.ids = l; plan.aviso = ''; dibuja(); MAPA.centra(l.flatMap(i => CALLES.cuadra(N.fuente, i).l)); },
+        ya: j => { const m = o.modos[+j]; plan = null; if (m.vota) return votacion(z, o, m); const a = M.foto(s), r = M.construye(s, z, o, m.id); sale(); if (r) { MAPA.vuela(o.pos); tirada(o.n, r, regresa, a); } } });
+      $('zpav').addEventListener('change', x => pavimentar(x.target.value)); panel.scrollTop = y; if (otra) { const b = panel.querySelector(`[data-a="${otra}"]`); if (b) b.focus({ preventScroll: true }); } if (vista() === 'calles') margen();
+    }
+    dibuja(); ponVista('calles'); pintaCuadras(); MAPA.calles(modo); MAPA.elegidas(plan.ids);
   }
   // ---------- obras en progreso, bandeja e inauguraciones ----------
   const porInaugurar = o => s.buzon.find(x => x.obra === o.uid && !x.hecho);
   function listaObras() {
     const curso = s.obras.filter(o => !o.lista).sort((a, b) => a.falta - b.falta), listas = s.obras.filter(o => o.lista).reverse(), t = { 6: 'semestre', 12: 'año' }[M.mt(s)] || 'mes';
     const fin = o => o.falta <= 1 ? `Termina al cerrar este ${t}` : o.falta === 2 ? `Termina al cerrar el próximo ${t}` : `Faltan ${o.falta} ${t === 'mes' ? 'meses' : t + 's'}`;
-    return `${cupo()}${medidaEj()}<h3>En progreso</h3>${curso.length ? `<div class="lista">${curso.map(o => { const a = M.avance(o); return `<button class="avance" data-a="verobra" data-v="${o.uid}"><b>${e(o.n)}</b><span class="num">${a.p}%</span><small>${e(o.lugar)}</small><div class="barra" role="progressbar" aria-valuenow="${a.p}" aria-valuemin="0" aria-valuemax="100"><i style="width:${a.p}%"></i></div><small>${a.etapa}. ${fin(o)}.${o.atraso ? ' <span class="baja">Va con atraso.</span>' : ''}</small></button>`; }).join('')}</div>` : '<p>No tienes obras en marcha. Toca una zona del mapa para empezar una.</p>'}
-      ${listas.length ? `<h3>Terminadas</h3>${botonTodas()}<div class="lista">${listas.map(o => { const i = porInaugurar(o); return `<button class="fila" data-a="${i ? 'invitacion' : 'verobra'}" data-v="${i ? i.uid : o.uid}"><span class="ico" style="background:var(--mar)">${ico('ok')}</span><span><b>${e(o.n)}</b><small>${e(o.lugar)}. ${i ? '<b class="sube">Te esperan para inaugurarla</b>' : o.fiesta ? 'Inaugurada' : 'Terminada'}</small></span></button>`; }).join('')}</div>` : ''}`;
+    return `${cupo()}${medidaEj()}${tarjetaPav('')}<h3>En progreso</h3>${curso.length ? `<div class="lista">${curso.map(o => { const a = M.avance(o); return `<button class="avance" data-a="verobra" data-v="${o.uid}"><b>${e(o.n)}</b><span class="num">${a.p}%</span><small>${e(o.lugar)}</small><div class="barra" role="progressbar" aria-valuenow="${a.p}" aria-valuemin="0" aria-valuemax="100"><i style="width:${a.p}%"></i></div><small>${a.etapa}. ${fin(o)}.${o.atraso ? ' <span class="baja">Va con atraso.</span>' : ''}</small></button>`; }).join('')}</div>` : '<p>No tienes obras en marcha. Toca una zona del mapa para empezar una.</p>'}
+      ${asfaltos()}${listas.length ? `<h3>Terminadas</h3>${botonTodas()}<div class="lista">${listas.map(o => { const i = porInaugurar(o); return `<button class="fila" data-a="${i ? 'invitacion' : 'verobra'}" data-v="${i ? i.uid : o.uid}"><span class="ico" style="background:var(--mar)">${ico('ok')}</span><span><b>${e(o.n)}</b><small>${e(o.lugar)}. ${i ? '<b class="sube">Te esperan para inaugurarla</b>' : o.fiesta ? 'Inaugurada' : 'Terminada'}</small></span></button>`; }).join('')}</div>` : ''}`;
   }
   function verobra(uid) { const o = s.obras.find(o => o.uid === +uid); if (!o || ocupado) return; MAPA.elige(o.z); MAPA.vuela(o.pos); }
   const nuevos = () => s.buzon.filter(x => !x.visto || x.tipo === 'inaugura' && !x.hecho).length;
@@ -455,7 +514,7 @@
     } });
   }
   function invitacion(uid) {
-    if (ocupado || s.fase !== 'gestion') return; const x = s.buzon.find(x => x.uid === +uid), o = x && s.obras.find(o => o.uid === x.obra); if (!o || x.hecho) return; x.visto = true; sale(); MAPA.elige(o.z); MAPA.vuela(o.pos);
+    if (ocupado || s.fase !== 'gestion') return; const x = s.buzon.find(x => x.uid === +uid), o = x && s.obras.find(o => o.uid === x.obra); if (!o || x.hecho) return; x.visto = true; sale(); MAPA.elige(o.z); MAPA.vuela(o.pos); if (o.cu) MAPA.asfalta(o.cu, 2600);
     pon(`<button class="volver" data-a="v">Volver a la bandeja</button><div class="invita"><small>De: ${e(x.de)}</small><h2>${e(x.a)}</h2><p>${e(x.t)}</p></div><p>Si vas: ${efs(M.resumen(s, M.FIESTA, 0))}. No gasta agenda ni cuenta como obra.</p>
       <div class="pie"><button class="btn" data-a="va">Ir a inaugurar</button><span class="gris chico">${x.turno < s.t ? 'Último periodo para ir.' : 'Puedes ir hasta el final de este periodo.'}</span></div>`, { v: bandeja, va: () => fiesta(x, o) });
   }
@@ -484,17 +543,17 @@
   const pide = o => [o.c ? 'cuesta ' + M.soles(s, o.c) : '', ...M.resumen(s, o.fx, 0).map(x => `${x.n.toLowerCase()} ${x.txt}`), o.compromiso ? `plazo: hasta ${cuando(M.plazo(s))}` : '', o.demora ? `la obra termina ${{ 6: 'un semestre', 12: 'un año' }[M.mt(s)] || 'un mes'} después` : ''].filter(Boolean).join(', ');
   const trato = (o, i, puesto) => `<button class="trato" data-a="trato" data-v="${i}:${o.id}" aria-pressed="${!!puesto}" ${o.ok ? '' : 'disabled'}><b>${e(o.n)}</b><small>${e(o.ok ? pide(o) : o.no)}</small></button>`;
   function votacion(id, o, m) {
-    const N = M.nivel(s), ob = { z: id, dim: o.dim, directa: m.id === 'directa' }, tratos = {}; MAPA.vuela(o.pos);
+    const N = M.nivel(s), ob = { z: id, dim: o.dim, directa: m.id === 'directa' }, tratos = {}; sale(); MAPA.vuela(o.pos);
     const dibuja = () => {
       const v = M.votos(s, ob, tratos), y = panel.scrollTop, total = m.c + v.costo, L = v.lista, alcanza = total <= s.p;
       const orden = v.b.slice().sort((a, b) => a.si - b.si);
-      pon(`<button class="volver" data-a="v">Volver a la zona</button><div><h2>${e(o.n)}</h2><p>${m.id === 'directa' ? 'Adjudicación directa' : 'Licitación'} en ${e(o.lugar)}. ${s.ni === 2 ? 'Cambia el presupuesto del país' : 'Cambia el presupuesto'} y necesita <b>${v.hacen} de ${v.n} votos</b>.</p></div>
+      pon(`<button class="volver" data-a="v">${o.cu ? 'Volver a las calles' : 'Volver a la zona'}</button><div><h2>${e(o.n)}</h2><p>${m.id === 'directa' ? 'Adjudicación directa' : 'Licitación'} en ${e(o.lugar)}. ${s.ni === 2 ? 'Cambia el presupuesto del país' : 'Cambia el presupuesto'} y necesita <b>${v.hacen} de ${v.n} votos</b>.</p></div>
         <div>${hemiciclo(v)}${leyenda(v)}</div>
         ${L.dud ? `<div class="banca ${L.trato ? 'si' : ''}"><b>Dudosos de ${mia().toLowerCase()}</b><span class="num">${L.dud}</span><p>Son de los tuyos, pero ${L.trato ? 'con esto votan contigo' : 'hoy no te siguen'}. Habrá menos si sube ${apoyo()}.</p>${trato(L.op[0], 'lista', L.trato)}</div>` : ''}
         ${orden.map(b => `<div class="banca ${b.si || b.trato ? 'si' : ''}"><b>${e(b.n)}</b><span class="num">${b.k}</span><p>${b.si ? `Votan a favor. ${e(b.por)}.` : b.trato ? 'Votan a favor si cumples el trato.' : `Votan en contra. ${e(b.cerrado ? b.por + '. ' + b.cerrado : b.por + '. ' + b.quiere)}`}</p>${b.si ? '' : b.op.map(o => trato(o, b.i, b.trato && b.trato.id === o.id)).join('')}</div>`).join('')}
         <div class="pie"><button class="btn" data-a="ya" ${v.pasa && alcanza ? '' : 'disabled'}>${!v.pasa ? `Te ${v.falta === 1 ? 'falta 1 voto' : `faltan ${v.falta} votos`}` : alcanza ? `Llevar a votación con ${v.favor} votos` : 'No te alcanza el presupuesto'}</button><span class="gris chico">Obra ${M.soles(s, m.c)}${v.costo ? ` más acuerdos ${M.soles(s, v.costo)}. Total ${M.soles(s, total)}` : ''}. Tienes ${M.soles(s, s.p)}.</span></div>`, {
-        v: () => zona(id), trato: x => { const [i, t] = x.split(':'); if (tratos[i] === t) delete tratos[i]; else tratos[i] = t; dibuja(); },
-        ya: () => { const a = M.foto(s), r = M.construye(s, id, o.id, m.id, tratos); if (r) cuentaVotos(o, r, a); } }); panel.scrollTop = y;
+        v: () => o.cu ? pavimentar(id, o.cu) : zona(id), trato: x => { const [i, t] = x.split(':'); if (tratos[i] === t) delete tratos[i]; else tratos[i] = t; dibuja(); },
+        ya: () => { const a = M.foto(s), r = M.construye(s, id, o.cu ? o : o.id, m.id, tratos); if (r) cuentaVotos(o, r, a); } }); panel.scrollTop = y;
     }; dibuja(); panel.scrollTop = 0;
   }
   function cuentaVotos(o, r, antes) {
@@ -522,14 +581,14 @@
   }
   function concejo() {
     if (ocupado) return; sale(); MAPA.elige(''); const v = M.votos(s), g = s.ni === 2 ? 'diputados' : 'regidores';
-    pon(`<button class="volver" data-a="v">Volver</button><div><h2>${grupo()}</h2><p>${gente(v.n)}. Para aprobar una obra grande necesitas ${v.hacen} votos.</p>${s.mocion ? `<p class="nota mal">Hay una moción de vacancia. Si al cerrar este periodo tu apoyo (${Math.round(s.con)}%) sigue debajo de ${M.VACA}%, ${s.ni === 2 ? 'Diputados y el Senado te vacan' : 'dejas el cargo'}. Súbelo con acuerdos y mejor aprobación.</p>` : ''}</div>
+    pon(`<button class="volver" data-a="v">Volver</button><div><h2>${grupo()}</h2><p>${gente(v.n)}. Para aprobar una obra grande necesitas ${v.hacen} votos.</p>${s.mocion ? `<p class="nota mal">Hay una moción de vacancia. Si al cerrar este periodo tu apoyo (${Math.round(s.con)}%) sigue debajo de ${M.vaca(s)}%, ${s.ni === 2 ? 'Diputados y el Senado te vacan' : 'dejas el cargo'}. Súbelo con acuerdos y mejor aprobación.</p>` : ''}</div>
       <div>${hemiciclo(v)}${leyenda(v)}</div>
       <div class="banca si"><b>${mia()}</b><span class="num">${v.lista.k}</span><p>${v.lista.dud ? `${v.lista.k - v.lista.dud} te siguen siempre y ${v.lista.dud} ${v.lista.dud === 1 ? 'duda' : 'dudan'}. Dudan menos si sube ${apoyo()}.` : 'Hoy todos te siguen.'}</p></div>
       ${v.b.map(b => `<div class="banca ${b.aliada ? 'si' : ''}"><b>${e(b.n)}</b><span class="num">${b.k}</span><p>${b.aliada ? 'Aliados.' : 'Opositores.'} ${e(b.quiere)} Les importa: ${e(b.tema)}.</p>${b.deb ? `<p class="nota mal">Les debes una obra en ${e(M.zdef(s, b.deb.z).n)}. Plazo: ${cuando(b.deb.t)}.</p>` : ''}</div>`).join('')}
       <p class="chico gris">${s.ni === 2 ? 'Tú no votas en el Congreso ni tienes mayoría asegurada.' : `La ley le da a la lista ganadora más de la mitad de los ${g}, pero cada uno vota por su cuenta. Tú solo votas para desempatar.`} Las obras chicas no pasan por aquí: ya están en tu presupuesto.</p>`, { v: regresa });
   }
   function cierra() {
-    sale();     const antes = M.periodo(s), x = M.foto(s), r = M.termina(s); if (!r) return; const l = M.cambios(s, x, M.foto(s)).filter(c => c.k !== 'q'); refresca(true); animaHud(l); MAPA.encuadra();
+    if (crisis(cierra)) return; sale(); const antes = M.periodo(s), x = M.foto(s), r = M.termina(s); if (!r) return; const l = M.cambios(s, x, M.foto(s)).filter(c => c.k !== 'q'); refresca(true); animaHud(l); MAPA.encuadra();
     const ap = l.find(c => c.k === 'a'), invitan = s.fase === 'gestion' && !r.consulta && s.obras.some(o => o.lista && porInaugurar(o)); if (ap) SONIDO.toca(ap.bueno ? 'logro' : 'falla'); if (invitan) SONIDO.toca('mensaje', 1);
     const no = r.n.filter(n => !n.c); pon(`<h2>${e(antes)}</h2>${l.length ? '<p>Qué cambió al cerrar y por qué.</p>' : ''}${tabla(l, 0, r.cau)}
       ${no.length ? `<h3>Noticias</h3><div class="lista">${no.map(n => `<p class="nota ${n.m ? 'mal' : ''}">${e(n.t)}</p>`).join('')}</div>` : ''}<div class="pie">${invitan ? `<button class="btn sec" data-a="b">Te invitaron a inaugurar ${M.invitaciones(s).length > 1 ? M.invitaciones(s).length + ' obras' : 'una obra'}</button>` : ''}<button class="btn" data-a="s">Seguir</button></div>`, { b: () => { tab = 'agenda'; hud(); bandeja(); }, s: () => { const va = () => { tab = 'agenda'; hud(); pantalla(); }; r.consulta ? consulta(r.consulta, va) : va(); } }); animaTabla(l);
@@ -592,7 +651,7 @@
   }
 
   // ---------- arranque ----------
-  async function fondo() { try { MAPA.marca([]); const N = elegido(); await MAPA.abre(N); if (N !== elegido()) return; MAPA.vias([]); if (!s) MAPA.pinta(Object.fromEntries(N.zonas.map(z => [z.id, M.calidad({ ni: 0, dist: N.fuente }, { id: z.id, q: z.q })]))); } catch (x) { console.warn(x); } MAPA.encuadra(); }
+  async function fondo() { try { MAPA.marca([]); MAPA.cuadras([]); const N = elegido(); await MAPA.abre(N); if (N !== elegido()) return; MAPA.vias([]); if (!s) MAPA.pinta(Object.fromEntries(N.zonas.map(z => [z.id, M.calidad({ ni: 0, dist: N.fuente }, { id: z.id, q: z.q })]))); } catch (x) { console.warn(x); } MAPA.encuadra(); }
   async function arranca(d) {
     if (typeof maplibregl === 'undefined') globalThis.maplibregl = {}; MAPA.init('mapa', zona);
     for (const n of C.NIVELES.slice(1)) { M.lugares[n.fuente] = {}; for (const z of n.zonas) M.lugares[n.fuente][z.id] = { sitio: z.s.map(x => [x[0], [x[1], x[2]]]) }; }
