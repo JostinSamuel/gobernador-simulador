@@ -1,14 +1,14 @@
 // Reglas del juego. No toca la pantalla ni el mapa: recibe un estado (JSON simple), lo cambia y devuelve lo que pasó.
 // Todo lo que avanza con el tiempo está calculado POR MES, así que un turno puede durar 1, 6 o 12 meses.
 (function (g) {
-  const C = g.CONTENIDO, RV = g.RIVALES, G = g.GERENTES;
+  const C = g.CONTENIDO, RV = g.RIVALES, G = g.GERENTES, I = g.INGRESOS;
   const MODOS = {
     rapida: { n: 'Carrera rápida', meses: { distrito: 6, lima: 12, pais: 12 }, obras: { 6: 3, 12: 6 }, problemas: { 6: 3, 12: 4 }, listo: true },
     // Base para después: mismas reglas, un turno por mes. Falta más contenido para 48 meses.
     detallada: { n: 'Gestión detallada', meses: { distrito: 1, lima: 1, pais: 1 }, obras: { 1: 1 }, problemas: { 1: 1 }, listo: false }
   };
   // `problemas` llena la agenda (se pueden atender todos). `obras` es el máximo de obras que se inician por turno, sumando todas las zonas.
-  const R = { ingreso: 2.2, costoPlan: [.15, .4, .75], efectoPlan: [-1.3, -.25, .65], ritmoAprob: .045, desgaste: .5, mesesObra: 9, exige: [.05, .16, .22], flojo: 50 };
+  const R = { ingreso: 1.95, costoPlan: [.15, .4, .75], efectoPlan: [-1.3, -.25, .65], ritmoAprob: .045, desgaste: .5, mesesObra: 9, exige: [.05, .16, .22], flojo: 50 };
   const lim = (x, a = 0, b = 100) => Math.max(a, Math.min(b, x));
   const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const lugares = {};               // lugares[fuente][zona][tipo] = [[nombre, [lon, lat]], ...]
@@ -44,6 +44,7 @@
     if (s.zonas && s.inv == null) s.inv = s.obras.length * 2;
     if (!s.riv && s.fase !== 'promesa' && s.fase !== 'fin') creaRival(s);
     if (s.zonas && !s.ger) { s.ger = [null, null, null]; s.tope = s.plan.slice(); }          // partidas de antes de los gerentes: se eligen al volver
+    if (s.zonas && !s.cob) abreIngresos(s);
     return s;
   }
   const zdef = (s, id) => nivel(s).zonas.find(z => z.id === id);
@@ -178,7 +179,7 @@
     s.t = 0; s.usadas = []; s.recien = []; s.obras = []; s.prob = []; s.plan = [1, 1, 1]; s.tope = [1, 1, 1]; s.ger = [null, null, null]; s.cand = null; s.noticias = [];
     s.zonas = N.zonas.map(z => ({ id: z.id, q: z.q.slice(), a: 0 }));
     for (const z of s.zonas) z.a = lim(calidad(s, z) * .55 + base * .45 + (azar(s) - .5) * 6);
-    s.ing = R.ingreso * (s.perfil === 'empresario' ? 1.08 : 1); s.p = mt(s) > 6 ? 11 : 8;
+    s.ing = R.ingreso * (s.perfil === 'empresario' ? 1.08 : 1); abreIngresos(s); s.p = mt(s) > 6 ? 11 : 8;
     s.con = lim(46 + azar(s) * 10); s.votos = 0; s.fase = 'gestion'; s.hechas = 0; s.resueltos = 0;
     s.libres = topeObras(s); s.inv = 0; s.rev = null; s.mocion = false; s.jura = true; s.buzon = [];      // falta la juramentación
     if (!s.riv) creaRival(s); s.riv.f = 36 + ni * 4; s.crit = null; if (ni) s.riv.ganadas++;
@@ -296,6 +297,41 @@
   const defD = s => nivel(s).decisiones.find(x => x.id === s.dec.id);
   function decide(s, i) { const o = defD(s).op[i]; if (s.dec.hecha || o[1] > s.p) return null; s.dec.hecha = true; return tira(s, o, s.dec.z, 0, true, '', o[0].length < 18 ? `${defD(s).n}: ${baja(o[0])}` : o[0]); }
 
+  // ---------- ingresos ----------
+  // s.fu: cuánto da cada fuente al mes. s.cob: cobros del periodo (n cuántos, t dinero ya cobrado, x dinero extra de tus gestiones).
+  // s.ges: gestiones hechas en el periodo. s.gu: último turno en que se usó cada una.
+  function abreIngresos(s) {
+    const N = nivel(s), F = I.FUENTES[N.id], p = I.REPARTO[N.id === 'distrito' ? I.GRUPO[N.fuente] || 'medio' : N.id];
+    s.fu = Object.fromEntries(F.map(([id], i) => [id, s.ing * p[i] / 100])); s.cob = { n: 0, t: 0, x: 0 }; s.ges = 0; s.gu = {}; s.pred = -1;
+  }
+  const servicios = s => s.tope.reduce((a, x) => a + R.costoPlan[x], 0) * mt(s);
+  // Fuentes de hoy, de mayor a menor. Lo que cambió el ingreso por otras decisiones va aparte.
+  function fuentes(s) {
+    const l = I.FUENTES[nivel(s).id].map(([id, n, t]) => ({ id, n, t, v: Math.max(0, s.fu[id]) })).sort((a, b) => b.v - a.v), d = s.ing - l.reduce((a, x) => a + x.v, 0);
+    if (Math.abs(d) > .004) l.push({ id: 'dec', n: d > 0 ? 'Acuerdos que firmaste' : 'Rebajas y cuotas que aceptaste', t: 'Lo que tus otras decisiones le suman o le quitan al ingreso.', v: d }); return l;
+  }
+  // Por cada pendiente atendido entra una parte del ingreso del periodo. Es un adelanto: el total no cambia y siempre queda lo que cuestan los servicios.
+  function cobra(s) {
+    if (s.fase !== 'gestion' || !s.cob) return null; const hechos = s.prob.filter(p => p.hecho).length + (s.dec && s.dec.hecha ? 1 : 0), L = I.COBROS[nivel(s).id]; let d = 0, k = 0;
+    while (s.cob.n < hechos) { const x = Math.min(s.ing * mt(s) * I.por[mt(s)], s.ing * mt(s) - servicios(s) - s.cob.t); k = s.cob.n++; if (x > .02) { d += x; s.cob.t += x; } }
+    if (!d) return null; s.p += d; s.m.entra += d; return { d, t: L[(k + s.t) % L.length] };
+  }
+  const porCobrar = s => Math.max(0, s.ing * mt(s) - s.cob.t);
+  const alCerrar = s => s.p + porCobrar(s) + metas(s).reduce((a, m) => a + (m.ok ? m.premio : 0), 0) - servicios(s);          // con cuánto te quedarías si cierras ahora
+  const gestiones = s => I.GESTIONES[nivel(s).id].map(x => { const u = s.gu[x.id], espera = u == null ? 0 : x.cada > 90 ? 99 : Math.max(0, u + x.cada - s.t); return { x, espera, libre: !espera && s.ges < topeGes(s) }; });
+  const topeGes = s => I.tope[mt(s)];
+  function gestiona(s, id, i) {
+    const y = gestiones(s).find(y => y.x.id === id), o = y && y.x.op[i]; if (!y || !y.libre || s.fase !== 'gestion' || o[1] > s.p) return null;
+    const p = s.p - o[1], ing = s.ing, r = tira(s, o, null, 0, true, '', o[0].length < 24 ? `${y.x.n}: ${baja(o[0])}` : o[0]);
+    s.ges++; s.gu[id] = s.t; s.fu[y.x.f] += s.ing - ing; s.cob.x += Math.max(0, s.p - p); if (r.ok && y.x.f === 'predial') s.pred = s.t; return r;
+  }
+  // Programa de Incentivos del MEF: premia a las municipalidades que cumplen metas. No existe para la presidencia.
+  function metas(s) {
+    if (s.ni === 2) return []; const f = s.prob.filter(p => !p.hecho).length, ej = ejecucion(s), premio = I.premio * mt(s) / 6;
+    return [{ n: 'No dejar problemas sin atender', hay: f ? `te ${f === 1 ? 'falta 1' : `faltan ${f}`}` : 'cumplida', ok: !f, premio }, { n: `Ejecutar al menos ${I.ejMeta}% del dinero para obras`, hay: `vas en ${ej}%`, ok: ej >= I.ejMeta, premio },
+      ...(s.ni ? [] : [{ n: 'Mejorar el cobro del predial', hay: s.pred === s.t ? 'cumplida' : 'haz una gestión del predial que salga bien', ok: s.pred === s.t, premio }])];
+  }
+
   // ---------- concejo municipal y Congreso ----------
   // Las obras grandes cambian el presupuesto y necesitan acuerdo del concejo: más de la mitad de los votos. No hay azar: se ve quién vota qué.
   // La ley da a la lista ganadora la mitad más uno de los regidores (21 de 39 en Lima). En el Congreso, en cambio, el presidente no tiene mayoría asegurada.
@@ -371,6 +407,11 @@
     const x = s.buzon.find(x => x.uid === uid), o = x && s.obras.find(o => o.uid === x.obra); if (!o || x.hecho || s.fase !== 'gestion') return null;
     x.hecho = 'hecha'; o.fiesta = true; s.m.fiestas = (s.m.fiestas || 0) + 1; aplica(s, FIESTA, o.z); return { obra: o, fx: resumen(s, FIESTA, 0) };
   }
+  // Todas las invitaciones pendientes, de la más antigua a la más nueva. Suma lo mismo que ir a una por una.
+  const invitaciones = s => s.buzon.filter(x => x.tipo === 'inaugura' && !x.hecho && s.obras.some(o => o.uid === x.obra)).reverse();
+  function inauguraTodas(s) {
+    return invitaciones(s).map(x => { const o = s.obras.find(o => o.uid === x.obra), a = zest(s, o.z).a, r = inaugura(s, x.uid); return r && { ...r, sube: zest(s, o.z).a - a }; }).filter(Boolean);
+  }
   // Porcentaje de avance. Empieza en 10% (trazo y permisos) y sube al cerrar cada periodo.
   const ETAPAS = [[100, 'Terminada'], [70, 'Acabados'], [40, 'Estructura'], [0, 'Trazo y excavación']];
   function avance(o) { const tot = Math.max(o.tot || 0, o.falta, 1), p = o.lista ? 100 : Math.round(10 + 90 * (tot - o.falta) / tot); return { p, etapa: ETAPAS.find(x => p >= x[0])[1] }; }
@@ -378,7 +419,8 @@
   // ---------- ejecución de obras y revocatoria ----------
   // Ejecución: de todo el dinero que quedó para obras en el mandato, cuánto ya se puso en obras. Guardar el dinero la baja. Al cerrar el periodo se mide antes de que entre dinero nuevo.
   const EJ_MIN = 30;
-  const ejecucion = s => s.inv + s.p > .01 ? Math.round(s.inv / (s.inv + s.p) * 100) : 0;
+  // Lo cobrado en este mismo periodo tampoco cuenta: recién podrás ponerlo en obras.
+  const ejecucion = s => { const p = Math.max(0, s.p - (s.cob ? s.cob.t + s.cob.x : 0)); return s.inv + p > .01 ? Math.round(s.inv / (s.inv + p) * 100) : 0; };
   // Revocatoria (Ley 26300, solo alcaldes): una vez por mandato. Los formatos de firmas se venden desde junio del segundo año, hacen falta
   // firmas del 25% de electores y la consulta es en junio del tercer año. Revoca la mitad más uno de los votos válidos si vota al menos el 50%.
   // Aquí son tres cierres seguidos: arranca, se cuentan las firmas y se vota. FASES = turno que se cierra en cada caso.
@@ -470,7 +512,7 @@
   // Cierra el periodo. `cau` explica cada cambio: { indicador: [{ n: causa, d: cuánto }] }
   function termina(s) { if (!s.dec.hecha || falta(s) >= 0) return null; try { const r = cierra(s); r.cau = libro; return r; } finally { libro = null; } }
   function cierra(s) {
-    const m = mt(s), n = [], antes = aprob(s), N = nivel(s), olvidos = s.prob.filter(p => !p.hecho).length, hechas = s.hechas, ej = ejecucion(s); s.ejFin = ej; let roto = null;
+    const m = mt(s), n = [], antes = aprob(s), N = nivel(s), olvidos = s.prob.filter(p => !p.hecho).length, hechas = s.hechas, ej = ejecucion(s), logradas = metas(s).filter(m => m.ok); s.ejFin = ej; let roto = null;
     for (const x of s.buzon) if (x.tipo === 'inaugura' && !x.hecho && x.turno < s.t) x.hecho = 'vencida';
     libro = {}; const zon = z => zdef(s, z).n;
     trabaja(s, n);
@@ -485,7 +527,9 @@
     for (const b of s.cj.b) if (b.deb && s.t >= b.deb.t) { roto = { z: b.deb.z }; b.deb = null; b.an -= 2; mira(s, `Compromiso roto con ${nomB(s, b)}`, () => aplica(s, 'c-6 h-2')); anota(s, `Romper un compromiso con ${nomB(s, b)}`, -5); n.push({ m: 1, z: b.z, t: `${nomB(s, b)}: no hiciste la obra que prometiste en ${zdef(s, b.z).n}.` }); }
     creceRival(s, olvidos, s.hechas - hechas, antes); s.crit = critica(s, roto);
     if (N.id === 'pais' && s.riv.f > 60) { mira(s, `${s.riv.n} junta votos en tu contra`, () => aplica(s, 'c-4')); n.push({ m: 1, c: 1, t: `${s.riv.n} junta votos en tu contra en el Congreso.` }); }
-    const gasto = s.tope.reduce((a, x) => a + R.costoPlan[x], 0), neto = (s.ing - gasto) * m; mira(s, 'Ingresos del periodo', () => s.p += s.ing * m); mira(s, 'Gasto en servicios', () => s.p -= gasto * m); s.m.entra += s.ing * m; s.m.sale += gasto * m; s.tope = s.plan.slice();
+    const gasto = servicios(s), resto = porCobrar(s), premio = logradas.reduce((a, x) => a + x.premio, 0), neto = s.ing * m - gasto;
+    mira(s, s.cob.t ? 'Lo que faltaba cobrar de tus ingresos' : 'Ingresos del periodo', () => s.p += resto); if (premio) mira(s, `Premio del MEF por ${logradas.length === 1 ? 'una meta cumplida' : `${logradas.length} metas cumplidas`}`, () => s.p += premio);
+    mira(s, 'Gasto en servicios', () => s.p -= gasto); s.m.entra += resto + premio; s.m.sale += gasto; s.tope = s.plan.slice(); s.cob = { n: 0, t: 0, x: 0 }; s.ges = 0;
     if (s.p < 0) { s.p = 0; mira(s, 'No alcanzó para pagar planillas', () => aplica(s, 'A-6 c-5')); n.push({ m: 1, t: 'No alcanzó para pagar planillas. Hay protestas frente a tu oficina.' }); }
     // La opinión de cada zona se acerca poco a poco a la calidad de sus servicios
     const k = 1 - Math.pow(1 - R.ritmoAprob, m), va = s.zonas.map(z => ({ z, d: (calidad(s, z) + 4 - z.a) * k, w: (calidad(s, z) + 4 - z.a) * k * zdef(s, z.id).pop }));
@@ -555,5 +599,5 @@
     if (!s.elec.gana) { s.fase = 'fin'; s.motivo = 'derrota'; s.elec = null; return; }
     const t = s.elec.t; s.votoGanado = Math.round(t * 10) / 10; s.r *= .7; s.promesa = s.nuevaProm; s.elec = null; abreNivel(s, s.ni + 1, 52 + (t - 50) * .8);
   }
-  g.MOTOR = { ejecucion, EJ_MIN, VACA, FIRMAS, firmas, votoSi, DEFENSA, defiende, estilo, responde, contesta, cierraDebate, inaugura, avance, FIESTA, genero, votos, plazo, cargoDe, MODOS, R, lugares, nuevo, empieza, atiende, atiendeAccidente, defA, decide, obrasEn, construye, termina, retira, campana, eventoCampana, prometeCampana, juegaCampana, eleccion, trasEleccion, intencion, aprob, media, calidad, nivel, turnos, mt, periodo, fecha, soles, resumen, preve, topeObras, migra, foto, cambios, causas, pinta, FALLA, FISCAL, candidatos, nombra, falta, nomT, puesto, rango, informe, despide, gasta, texto, areaDe, zdef, zest, defP, defD, pon };
+  g.MOTOR = { fuentes, cobra, porCobrar, alCerrar, servicios, gestiones, topeGes, gestiona, metas, ejecucion, EJ_MIN, VACA, FIRMAS, firmas, votoSi, DEFENSA, defiende, estilo, responde, contesta, cierraDebate, inaugura, inauguraTodas, invitaciones, avance, FIESTA, genero, votos, plazo, cargoDe, MODOS, R, lugares, nuevo, empieza, atiende, atiendeAccidente, defA, decide, obrasEn, construye, termina, retira, campana, eventoCampana, prometeCampana, juegaCampana, eleccion, trasEleccion, intencion, aprob, media, calidad, nivel, turnos, mt, periodo, fecha, soles, resumen, preve, topeObras, migra, foto, cambios, causas, pinta, FALLA, FISCAL, candidatos, nombra, falta, nomT, puesto, rango, informe, despide, gasta, texto, areaDe, zdef, zest, defP, defD, pon };
 })(globalThis);

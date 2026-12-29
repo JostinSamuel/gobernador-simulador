@@ -96,7 +96,7 @@
   }
   function vias(l) {        // [{z, lugar, lista}] pinta el trazo real de la avenida o parque en obra
     if (!vivo || !datos || !map.getSource('nuevas')) return;
-    map.getSource('nuevas').setData(FC(l.flatMap(o => { const v = (datos.sitios[o.z].via || []).find(x => x[0] === o.lugar); return v ? [F({ type: 'MultiLineString', coordinates: v[2] }, { e: o.lista ? 'lista' : 'obra' })] : []; })));
+    map.getSource('nuevas').setData(FC(l.flatMap(o => { const v = ((datos.sitios[o.z] || {}).via || []).find(x => x[0] === o.lugar); return v ? [F({ type: 'MultiLineString', coordinates: v[2] }, { e: o.lista ? 'lista' : 'obra' })] : []; })));
   }
   const elige = id => vivo && map.getLayer('elegida') && map.setFilter('elegida', ['==', ['get', 'id'], id || '']);
   function vuela(pos) { if (vivo && pos) map[quieto() ? 'easeTo' : 'flyTo']({ center: pos, padding: { top: 0, left: 0, right: 0, bottom: 0 }, offset: [(pad.left - pad.right) / 2, (pad.top - pad.bottom) / 2], zoom: { distrito: 15.6, lima: 10.4, pais: 5.6 }[nivel], duration: quieto() ? 0 : 1100 }); }

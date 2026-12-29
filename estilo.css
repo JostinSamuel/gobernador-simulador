@@ -240,3 +240,20 @@ em.gana,em.pierde{position:absolute;left:0;top:100%;margin-top:12px;font:400 19p
  #barra{max-height:none}[data-vista=decidir] #capas,[data-vista=papel] #capas{top:112px}
  .opciones{gap:6px}.opc{padding:7px 12px;min-height:46px;gap:8px;grid-template-columns:minmax(0,1fr) auto auto;align-content:center}.opc>.num{font-size:19px}.opc>.marca{align-self:center;font-size:13px;padding:1px 8px}[data-vista=decidir] .cabeza{align-items:flex-start}[data-vista=decidir] .cabeza p{font-size:15px}#det .pide{margin-top:0}
 }
+
+/* álbum de inauguraciones */
+#fiesta.album{right:434px;display:grid;grid-template-rows:minmax(0,1fr) auto;padding:110px 0 40px;background:#12343b8c}
+.rollo{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;min-height:0}.rollo::-webkit-scrollbar{display:none}.rollo:focus-visible{outline:3px solid var(--sol);outline-offset:-3px}
+.rollo figure{flex:0 0 100%;margin:0;scroll-snap-align:center;scroll-snap-stop:always;display:grid;place-items:center;min-height:0;padding:8px 14px}
+.foto{background:#fff;padding:10px 10px 12px;border-radius:6px;box-shadow:0 8px 0 #12343b40;width:min(620px,100%);max-height:100%;display:flex;flex-direction:column;gap:8px;rotate:-1.2deg;min-height:0}figure:nth-child(even) .foto{rotate:1.2deg}
+.foto svg{display:block;width:100%;aspect-ratio:16/11;min-height:0;flex:0 1 auto;border-radius:3px}.foto figcaption{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;line-height:1.25}.foto figcaption b{font-size:18px}.foto figcaption span{grid-column:1/-1;font-size:14px;color:var(--suave)}.foto em{font-style:normal;font-weight:700;font-size:15px;grid-column:1/-1}
+.album nav{display:flex;justify-content:center;align-items:center;gap:16px}.album nav button{width:46px;height:46px;border:0;border-radius:50%;background:var(--papel);font-size:28px;line-height:1}.album nav button:disabled{opacity:.4;cursor:default}.album nav span{color:#fff;font-weight:700;min-width:4.5em;text-align:center}
+@media(prefers-reduced-motion:no-preference){.album{animation:entra .4s both}}
+@media(max-width:860px){#fiesta.album{right:0;inset:86px 0 calc(52% - 16px) 0;padding:6px 0 20px}.rollo figure{padding:4px 12px}.foto{padding:7px 7px 8px;gap:5px;width:min(400px,100%)}.foto svg{aspect-ratio:auto;flex:1 1 0;height:0}.foto{height:100%}.foto figcaption b{font-size:16px}.album nav button{width:44px;height:40px;border-radius:20px}#juego:has(.album) #sonido{display:none}}
+/* ingresos */
+.fuente{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;background:var(--arena);border-radius:14px;padding:11px 13px}.fuente .barra{grid-column:1/-1;background:var(--papel)}.fuente small{grid-column:1/-1;font-size:14px;line-height:1.35;color:var(--suave)}.fuente .num{font-size:18px;white-space:nowrap}
+.fila:disabled{opacity:.65;cursor:default}
+#cobro{position:absolute;z-index:9;left:50%;top:128px;translate:-50% 0;margin:0;display:flex;gap:10px;align-items:center;width:max-content;max-width:calc(100% - 28px);background:var(--bien);color:#fff;border-radius:18px;padding:10px 18px 10px 12px;font-size:16px;line-height:1.25;pointer-events:none;box-shadow:0 4px 0 #12343b30}#cobro svg{width:26px;height:26px;flex:none}#cobro .num{font-size:19px;margin-right:4px}
+.ejec{color:var(--tinta)}.opc[aria-pressed=true] .sube .plata{color:var(--bien)}.opc[aria-pressed=true] .baja .plata{color:#a8251e}
+@media(min-width:861px){#cobro{left:14px;translate:none}.opc[aria-pressed=true] .det .sube .plata{color:var(--bien)}.opc[aria-pressed=true] .det .baja .plata{color:#a8251e}}@media(max-width:860px){.dos>.btn:last-child:nth-child(3){grid-column:1/-1}}
+@media(prefers-reduced-motion:no-preference){#cobro{animation:cobra .35s both ease-out}@keyframes cobra{from{opacity:0;transform:translateY(-14px)}}}

@@ -101,5 +101,5 @@
   }
   // El ícono de la pestaña: el alcalde con la banda. Lo escribe herramientas/icono.js
   const icono = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 190"><clipPath id="m"><rect width="190" height="190" rx="42"/></clipPath><g clip-path="url(#m)"><path d="M0 0h190v190H0z" fill="#ffc933"/><g transform="translate(95 -162) scale(1.06)">${jugador('h', { banda: banda(COLORES.peru) })}</g></g></svg>`;
-  g.CEREMONIA = { abre, icono, inauguracion, persona, jugador, confeti };
+  g.CEREMONIA = { abre, icono, inauguracion, insignia, persona, jugador, confeti };
 })(globalThis);

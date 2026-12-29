@@ -1,5 +1,5 @@
 // node pruebas/simular.js  → juega miles de partidas con cinco estilos y muestra hasta dónde llegan
-require('../js/distritos.js'); require('../js/distritos-lima.js'); require('../js/contenido.js'); require('../js/rival.js'); require('../js/causas.js'); require('../js/gerentes.js'); require('../js/motor.js'); const fs = require('fs'), M = MOTOR;
+require('../js/distritos.js'); require('../js/distritos-lima.js'); require('../js/contenido.js'); require('../js/rival.js'); require('../js/causas.js'); require('../js/gerentes.js'); require('../js/ingresos.js'); require('../js/motor.js'); const fs = require('fs'), M = MOTOR;
 for (const d of CONTENIDO.DISTRITOS) {
   const c = JSON.parse(fs.readFileSync(`${__dirname}/../datos/${d.fuente}.json`)), L = M.lugares[d.fuente] = {};
   for (const z in c.sitios) { L[z] = {}; for (const k in c.sitios[z]) L[z][k] = c.sitios[z][k].map(x => [x[0], x[1]]); }
@@ -11,7 +11,7 @@ const W = { q: .5, z: .5, Z: 4, a: .6, A: 5, c: .5, r: -.7, h: 1, $: 5, i: 90, v
 // Valora una opción como la ve el jugador: sabe si le falta algo, y duda si aún no conoce a su gerente
 function ev(s, o, pol, z, dim) { const v = M.pinta(M.causas(s, o, z, dim, pol)), p = { si: 1, no: 0, duda: .5, suerte: o[2] }[v]; return p * val(o[3], W) + (1 - p) * val(o[4], W) - o[1] * 4; }
 // Lleva la obra al concejo y, si faltan votos, negocia sumando los tratos menos costosos
-const CNT = { deb: 0, pts: [], fr: [], votadas: 0, solas: 0, tratos: 0, sin: 0 };
+const CNT = { deb: 0, pts: [], fr: [], votadas: 0, solas: 0, tratos: 0, sin: 0, ges: 0 };
 function construye(s, z, id, modo, estilo) {
   const o = M.obrasEn(s, z).find(x => x.id === id), m = o.modos.find(x => x.id === modo); if (!m.vota) return M.construye(s, z, id, modo);
   const t = {}, ob = { z, dim: o.dim, directa: modo === 'directa' }; let v = M.votos(s, ob, t), g = 0; CNT.votadas++; if (v.pasa) CNT.solas++;
@@ -36,12 +36,16 @@ function juega(estilo, seed, dist) {
       if (estilo !== 'pasivo' && s.rev && s.rev.fase === 'consulta') M.defiende(s, estilo === 'azar' ? rnd([0, 2]) : 0);
       if (estilo !== 'pasivo' && s.crit) { const o = RIVALES.RESPUESTAS.map((o, i) => [o, i]).filter(([o]) => o[1] <= s.p); M.responde(s, (estilo === 'azar' ? rnd(o) : o.sort((a, b) => ev(s, b[0], 1) - ev(s, a[0], 1))[0])[1]); }
       if (estilo !== 'pasivo') for (const x of s.buzon) if (x.obra) M.inaugura(s, x.uid);
-      let g = 0;
+      if (estilo !== 'pasivo' && !process.env.SIN) for (let k = 0; k < 3; k++) {          // busca dinero: el bueno elige lo que más le rinde
+        const l = M.gestiones(s).filter(y => y.libre).flatMap(y => y.x.op.map((o, i) => [o, i, y.x.id])).filter(([o]) => o[1] <= s.p && (estilo !== 'bueno' || ev(s, o, 1) > 2)); if (!l.length) break;
+        const e = estilo === 'bueno' ? l.sort((a, b) => ev(s, b[0], 1) - ev(s, a[0], 1))[0] : rnd(l); M.gestiona(s, e[2], e[1]); CNT.ges++;
+      }
+      M.cobra(s); let g = 0;
       while (estilo !== 'pasivo' && g++ < 14) {
         const ab = s.prob.filter(p => !p.hecho && !p.x); if (!ab.length && !s.libres) break; const zs = s.zonas.slice().sort((a, b) => (a.id === s.promesa.z ? -1 : 0) || a.a - b.a);
         const obra = !s.libres || s.obras.some(o => o.z === s.promesa.z && o.dim === s.promesa.dim) ? null : M.obrasEn(s, s.promesa.z).find(o => o.dim === s.promesa.dim && o.modos[0].c <= s.p);
         if (estilo !== 'azar' && obra && r() < .8) { construye(s, s.promesa.z, obra.id, estilo === 'corrupto' ? 'directa' : 'licitacion', estilo); continue; }
-        if (ab.length) { const p = rnd(ab), o = M.defP(s, p).op.map((o, i) => [o, i]).filter(([o]) => o[1] <= s.p); if (!o.length) { p.x = 1; continue; } M.atiende(s, p.uid, (estilo === 'azar' ? rnd(o) : o.sort((a, b) => ev(s, b[0], 0, p.z, p.dim) - ev(s, a[0], 0, p.z, p.dim))[0])[1]); }
+        if (ab.length) { const p = rnd(ab), o = M.defP(s, p).op.map((o, i) => [o, i]).filter(([o]) => o[1] <= s.p); if (!o.length) { p.x = 1; continue; } M.atiende(s, p.uid, (estilo === 'azar' ? rnd(o) : o.sort((a, b) => ev(s, b[0], 0, p.z, p.dim) - ev(s, a[0], 0, p.z, p.dim))[0])[1]); M.cobra(s); }
         else if (s.libres) { const z = estilo === 'azar' ? rnd(s.zonas) : zs[Math.floor(r() * 3)], a = M.obrasEn(s, z.id).filter(o => o.modos[0].c <= s.p); if (a.length) construye(s, z.id, rnd(a).id, estilo === 'corrupto' ? 'directa' : 'licitacion', estilo); }
       }
       if (estilo === 'bueno') (s.p > 6 ? [2, 2, 1] : [1, 1, 1]).forEach((v, i) => M.gasta(s, i, v));
