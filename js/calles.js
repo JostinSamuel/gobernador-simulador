@@ -58,6 +58,8 @@
   const PUNTA = 14;          // dos cuadras se tocan si la punta de una llega a la otra
   function vecinas(R, o) { if (!o.v) { const v = new Set(); for (const p of [o.m[0], o.m[o.m.length - 1]]) for (const [q] of cerca(R, p[0], p[1], PUNTA)) if (q !== o) v.add(q); o.v = v; } return o.v; }
   const toca = (R, a, b) => vecinas(R, a).has(b) || vecinas(R, b).has(a);
+  // Vecindad en los dos sentidos de toda la red: también une la cuadra que llega a la mitad de otra. Se arma una vez por distrito.
+  function lados(R) { if (R.ad) return R.ad; const ad = R.cu.map(() => new Set()); for (const o of R.cu) for (const v of vecinas(R, o)) { ad[o.id].add(v); ad[v.id].add(o); } return R.ad = ad; }
   function tramos(R, os) { const falta = new Set(os); let n = 0; while (falta.size) { n++; const p = [falta.values().next().value]; falta.delete(p[0]); while (p.length) { const a = p.pop(); for (const b of [...falta]) if (toca(R, a, b)) { falta.delete(b); p.push(b); } } } return n; }
 
   // ---------- cómo está cada cuadra ----------
@@ -103,5 +105,5 @@
     }
     return [...el].map(o => o.id);
   }
-  g.CALLES = { redes, carga, casas, arma, zona, estados, mide, sugiere, elegible, libre, ESTADO, GASTADA, cuadra: (f, i) => arma(f).cu[i] };
+  g.CALLES = { lados, ruido, cerca, vecinas, dentro, redes, carga, casas, arma, zona, estados, mide, sugiere, elegible, libre, ESTADO, GASTADA, cuadra: (f, i) => arma(f).cu[i] };
 })(globalThis);

@@ -1,9 +1,9 @@
 // node pruebas/simular.js  → juega miles de partidas con cinco estilos y muestra hasta dónde llegan
-require('../js/distritos.js'); require('../js/distritos-lima.js'); require('../js/contenido.js'); require('../js/rival.js'); require('../js/crisis.js'); require('../js/causas.js'); require('../js/gerentes.js'); require('../js/ingresos.js'); require('../js/calles.js'); require('../js/motor.js'); const fs = require('fs'), M = MOTOR;
+require('../js/distritos.js'); require('../js/distritos-lima.js'); require('../js/contenido.js'); require('../js/rival.js'); require('../js/crisis.js'); require('../js/reclamos.js'); require('../js/causas.js'); require('../js/gerentes.js'); require('../js/ingresos.js'); require('../js/calles.js'); require('../js/postes.js'); require('../js/agua.js'); require('../js/comedores.js'); require('../js/motor.js'); const fs = require('fs'), M = MOTOR;
 for (const d of CONTENIDO.DISTRITOS) {
   const c = JSON.parse(fs.readFileSync(`${__dirname}/../datos/${d.fuente}.json`)), L = M.lugares[d.fuente] = {};
   for (const z in c.sitios) { L[z] = {}; for (const k in c.sitios[z]) L[z][k] = c.sitios[z][k].map(x => [x[0], x[1]]); }
-  if (!process.argv[2] || process.argv[2] === d.fuente) { CALLES.carga(d.fuente, c); CALLES.casas(d.fuente, JSON.parse(fs.readFileSync(`${__dirname}/../${c.meta.edificios}`))); }
+  if (!process.argv[2] || process.argv[2] === d.fuente) { CALLES.carga(d.fuente, c); CALLES.casas(d.fuente, JSON.parse(fs.readFileSync(`${__dirname}/../${c.meta.edificios}`))); if (AGUA.CERROS[d.fuente]) AGUA.carga(d.fuente, JSON.parse(fs.readFileSync(`${__dirname}/../datos/${d.fuente}-alturas.json`))); }
   for (const k in d.puntos || {}) for (const z in d.puntos[k]) L[z][k] = d.puntos[k][z];
 }
 for (const n of CONTENIDO.NIVELES.slice(1)) { M.lugares[n.fuente] = {}; for (const z of n.zonas) M.lugares[n.fuente][z.id] = { sitio: z.s.map(x => [x[0], [x[1], x[2]]]) }; }
@@ -31,6 +31,7 @@ function crisis(s, estilo, cerrando) {
   const i = estilo === 'pasivo' ? -1 : sabe ? op.sort((a, b) => ev(s, b[0], 0, b[0].z || x.z, 0) - ev(s, a[0], 0, a[0].z || x.z, 0))[0][1] : op[Math.floor(r0() * op.length)][1], r = M.enfrenta(s, i);
   const c = CR[x.escena] = CR[x.escena] || { n: 0, mal: 0, op: {} }; c.n++; if (!r.ok) c.mal++; c.op[i] = (c.op[i] || 0) + 1; if (M.falta(s) >= 0) M.nombra(s, M.falta(s), (M.candidatos(s, M.falta(s)), 0));
 }
+globalThis.SINCRECER = !!process.env.SINCRECER;          // apaga los reclamos que crecen
 function juega(estilo, seed, dist) {
   const s = M.nuevo({ dist, nombre: 'x', perfil: CONTENIDO.PERFILES[seed % 4].id, seed }); let r = Math.random; const rnd = a => a[Math.floor(r() * a.length)];
   const normal = estilo === 'normal'; M.empieza(s, 0); s.jura = false; let guard = 0;
@@ -50,12 +51,17 @@ function juega(estilo, seed, dist) {
         const l = M.gestiones(s).filter(y => y.libre).flatMap(y => y.x.op.map((o, i) => [o, i, y.x.id])).filter(([o]) => o[1] <= s.p && (estilo !== 'bueno' || ev(s, o, 1) > 2)); if (!l.length) break;
         const e = estilo === 'bueno' ? l.sort((a, b) => ev(s, b[0], 1) - ev(s, a[0], 1))[0] : rnd(l); M.gestiona(s, e[2], e[1]); CNT.ges++;
       }
-      // Pavimenta una vez por periodo: el bueno sigue el tramo sugerido en una de las zonas con peores pistas; al azar, cuadras sueltas
-      if (estilo !== 'pasivo' && !process.env.SINPAV && M.puedePavimentar(s) && r() < .6) {
-        const zs = s.zonas.slice().sort((a, b) => a.q[2] - b.q[2]), z = (s.promesa.dim === 2 && estilo !== 'azar' ? s.promesa.z : estilo === 'azar' ? rnd(zs).id : zs[Math.floor(r() * 3)].id), X = CALLES.zona(dist, z), ids = estilo === 'azar' ? Array.from({ length: 12 }, () => rnd(X.l).id) : CALLES.sugiere(s, z, [], Math.min(1.9, s.p * .5)), o = M.pavimento(s, z, [...new Set(ids)]);
-        if (o.modos[0].c < 2 && M.construye(s, z, o, estilo === 'corrupto' ? 'directa' : 'licitacion')) CNT.pav++;
+      // Traza una obra en el mapa por periodo: el bueno sigue lo sugerido en una de las zonas peores; al azar, puntos sueltos. SINMANO=1 lo apaga.
+      if (estilo !== 'pasivo' && !process.env.SINMANO && M.puedeAMano(s) && r() < .6) {
+        const T = (process.env.MANO || 'cu,luz,tubo').split(',').filter(k => k !== 'tubo' || AGUA.zonas(s).length), k = s.promesa.dim === 2 && T.includes('cu') && estilo !== 'azar' ? 'cu' : s.promesa.dim === 0 && T.includes('luz') && estilo !== 'azar' ? 'luz' : s.promesa.dim === 1 && T.includes('tubo') && estilo !== 'azar' ? 'tubo' : rnd(T), dim = M.MANO.tipos[k].dim, azar = estilo === 'azar', zs = s.zonas.filter(q => k !== 'tubo' || AGUA.zonas(s).includes(q.id)).sort((a, b) => a.q[dim] - b.q[dim]), z = azar ? rnd(zs).id : s.promesa.dim === dim && zs.some(q => q.id === s.promesa.z) ? s.promesa.z : zs[Math.floor(r() * Math.min(3, zs.length))].id, X = CALLES.zona(dist, z), tope = Math.min(1.9, s.p * .5);
+        const o = k === 'cu' ? M.pavimento(s, z, [...new Set(azar ? Array.from({ length: 12 }, () => rnd(X.l).id) : CALLES.sugiere(s, z, [], tope))]) : k === 'tubo' ? M.agua(s, z, azar ? (p => ({ r: p, ids: (q => q ? [q.id] : [])(AGUA.salida(s, z, p)) }))(rnd(X.l).pos) : AGUA.sugiere(s, z, null, tope)) : M.postes(s, z, azar ? Array.from({ length: 5 }, () => rnd(X.l).pos) : POSTES.sugiere(s, z, [], Math.floor(tope / POSTES.GRUPO)));
+        if ((k === 'cu' ? o.cu.length : k === 'tubo' ? o.casas : o.ids.length) && !o.modos[0].vota && M.construye(s, z, o, 'licitacion')) { CNT.pav++; CNT[k] = (CNT[k] || 0) + 1; }
       }
-      if (estilo !== 'pasivo') for (const o of s.obras) if (o.cu && o.v < 60) CNT.cuida += M.cuida(s, o.uid) ? 1 : 0;
+      // Reparto a los comedores: el bueno va al más cercano y compra raciones si le sobra; el normal a veces; al azar, en cualquier orden. SINREP=1 lo apaga.
+      if (process.env.SINREP) s.rep = { t: s.t }; else if (estilo !== 'pasivo' && COMEDORES.toca(s)) {
+        const ex = s.p > 3 && (estilo === 'bueno' || estilo === 'normal' && r() < .4), or = estilo === 'azar' ? COMEDORES.reparto(s).l.map((_, i) => i).sort(() => r() - .5) : []; let i; if (estilo !== 'azar') while ((i = COMEDORES.sigue(s, or, ex)) != null) or.push(i); if (M.reparte(s, or, ex)) { CNT.rep = (CNT.rep || 0) + 1; CNT.comen = (CNT.comen || 0) + s.rep.n; }
+      }
+      if (estilo !== 'pasivo') for (const o of s.obras) if (M.tipoMano(o) && o.v < 60) CNT.cuida += M.cuida(s, o.uid) ? 1 : 0;
       M.cobra(s); let g = 0;
       while (estilo !== 'pasivo' && g++ < 14) {
         const ab = s.prob.filter(p => !p.hecho && !p.x); if (!ab.length && !s.libres) break; const zs = s.zonas.slice().sort((a, b) => (a.id === s.promesa.z ? -1 : 0) || a.a - b.a);

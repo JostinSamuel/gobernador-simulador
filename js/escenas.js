@@ -80,6 +80,11 @@
       ${humo(352, 226, 9, '#2f2a2c', 2)}${humo(300, 236, 8, '#3f3a3c', 1.6)}${van(4, i => en(290 + i * 34, 250, `<ellipse rx="24" ry="11" fill="#1d1a1c"/><ellipse rx="10" ry="4" fill="#4b545a"/>` + llama(0, 0, .8, -i * .17)))}${van(6, i => masa('M-14 8L-10 -10L6 -13L15 0L10 10Z', '#8b8378', `transform="translate(${260 + i * 38} ${280 + i % 2 * 9})"`))}
       <g class="k-marcha">${van(7, i => mueve('k-brinca', -i * .14, en(24 + i * 36, 292 + i % 2 * 10, gente(0, 0, i, { pose: i % 3 === 1 ? 'arriba' : '', anda: true, k: 1.12 }))))}${mueve('k-brinca', -.1, linea('M36 206V120M224 206V120', '#7a4f2c', 5) + caja(22, 104, 216, 46, '#fff', 4) + txt(130, 136, 'PARO NACIONAL', 24, '#a8251e'))}</g>`,
 
+    // No es una crisis: es la foto de portada cuando se ignora una protesta
+    vecinos: () => `${fondo('#8fc3cf', '#f3e3bd')}${van(7, i => casa(-20 + i * 98, 84 + i * 31 % 38, 96, 150, ['#d9a066', '#c97b5a', '#e2c07a', '#b88a6a'][i % 4], '#4b6a74'))}${caja(-10, 200, 660, 120, '#6b7479')}
+      ${van(8, i => mueve('k-brinca', -i * .17, gente(40 + i * 82, 238, i + 3, { pose: i % 2 ? 'arriba' : '', k: .95 })))}${van(4, i => mueve('k-brinca', -i * .23, linea(`M${110 + i * 145} 250V${104 + i % 2 * 14}`, '#7a4f2c', 5) + caja(54 + i * 145, 62 + i % 2 * 14, 112, 48, i % 2 ? '#ffc933' : '#fff', 4) + txt(110 + i * 145, 94 + i % 2 * 14, ['¡YA PUES!', 'SOLUCIÓN', 'NOS OLVIDAN', '¿Y LA OBRA?'][i], 16, '#a8251e')))}
+      ${van(7, i => mueve('k-brinca', -i * .13, gente(10 + i * 104, 312, i, { pose: i % 3 === 1 ? 'arriba' : '', k: 1.25 })))}`,
+
     gabinete: () => `${fondo('#7a1f27', '#4d1218')}${van(5, i => caja(-6 + i * 112, 0, 26, 220, '#e8d9b0') + caja(-12 + i * 112, 0, 38, 12, '#ffc933'))}${caja(486, 40, 116, 200, '#2a0a0e', 4)}${caja(494, 48, 100, 192, '#f6e3b0')}${txt(544, 34, 'SALIDA', 18, '#ffc933')}${caja(-10, 236, 660, 80, '#8a5a38')}${masa('M60 300L110 240H470L520 300Z', '#a92b35')}
       ${van(5, i => mueve('k-renuncia', -i * 1.4, `<g transform="translate(0 86) scale(.36)">${cuerpo(traje(i))}</g>` + caja(-34, 184, 26, 20, '#5a3622', 3)))}
       ${P(112, -40, .62, traje(0), 'k-habla')}${caja(60, 206, 104, 100, '#5a3622')}${caja(52, 198, 120, 14, '#7f4e31', 3)}${bola(112, 252, 20, '#ffc933')}${linea('M92 200Q88 176 100 164', '#1d1412', 4)}${mueve('k-late', 0, `<path d="M176 46h132v42h-104l-22 18l4 -18h-10z" fill="#fff"/>${txt(242, 75, '¡Renuncio!', 23, '#a8251e')}`)}
@@ -91,5 +96,7 @@
   };
   // `quien` es el gerente del audio, con cara propia
   const dibuja = (id, quien, titulo) => `<svg class="escena-k" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${titulo}">${ESCENA[id](quien || traje(0))}</svg>`;
-  g.ESCENAS = { dibuja, ids: Object.keys(ESCENA) };
+  // Tres vecinos con cartel, para poner junto a un problema en el mapa
+  const grupo = () => `<svg class="grupo escena-k" viewBox="0 0 150 150" aria-hidden="true">${mueve('k-brinca', -.1, gente(30, 146, 1))}${mueve('k-brinca', -.3, gente(120, 146, 2))}${mueve('k-brinca', 0, linea('M75 120V30', '#7a4f2c', 6) + caja(28, 2, 94, 38, '#fff', 5, 'stroke="#a8251e" stroke-width="4"') + txt(75, 31, '¡YA!', 28, '#a8251e') + gente(75, 148, 4, { pose: 'arriba', k: .95 }))}</svg>`;
+  g.ESCENAS = { grupo, dibuja, ids: Object.keys(ESCENA) };
 })(globalThis);

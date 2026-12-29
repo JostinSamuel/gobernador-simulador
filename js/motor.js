@@ -138,7 +138,10 @@
   function problemasNuevos(s) {
     const N = nivel(s), q = MODOS[s.modo].problemas[mt(s)];
     s.prob = [];
-    for (let k = 0; k < q; k++) {
+    // Lo que se dejó sin atender vuelve crecido y ocupa el lugar de un problema nuevo
+    for (const x of (s.crece || []).slice(0, Math.min(RECLAMOS.TOPE, q - 1))) s.prob.push({ ...x, uid: ++s.uid, hecho: false });
+    s.crece = [];
+    for (let k = s.prob.length; k < q; k++) {
       let mejor = null;
       for (let j = 0; j < 14; j++) {                      // muestreo: zonas peores tienen más problemas
         const p = elige(s, N.problemas); if (s.prob.some(x => x.id === p.id) || s.recien.includes(p.id) && j < 9) continue;
@@ -178,7 +181,7 @@
   function anota(s, t, w, lugar) { if (Math.abs(w) < 1) return; s.m.nota.push([art(t), r1(w), lugar || '']); s.m.nota.sort((a, b) => b[1] - a[1]); if (s.m.nota.length > 12) s.m.nota.splice(6, s.m.nota.length - 12); }
   function abreNivel(s, ni, base) {
     s.ni = ni; const N = nivel(s);
-    s.t = 0; s.usadas = []; s.recien = []; s.obras = []; s.prob = []; s.plan = [1, 1, 1]; s.tope = [1, 1, 1]; s.ger = [null, null, null]; s.cand = null; s.noticias = [];
+    s.t = 0; s.usadas = []; s.recien = []; s.crece = []; s.obras = []; s.prob = []; s.plan = [1, 1, 1]; s.tope = [1, 1, 1]; s.ger = [null, null, null]; s.cand = null; s.noticias = [];
     s.zonas = N.zonas.map(z => ({ id: z.id, q: z.q.slice(), a: 0 }));
     for (const z of s.zonas) z.a = lim(calidad(s, z) * .55 + base * .45 + (azar(s) - .5) * 6);
     s.ing = R.ingreso * (s.perfil === 'empresario' ? 1.08 : 1); abreIngresos(s); s.p = mt(s) > 6 ? 11 : 8;
@@ -292,11 +295,12 @@
   }
   // Subir el gasto vale desde ya. Bajarlo rige desde el periodo siguiente, para que no se pueda subir, aprovechar y bajar.
   function gasta(s, i, v) { s.plan[i] = v; s.tope[i] = Math.max(s.tope[i], v); }
-  const defP = (s, p) => nivel(s).problemas.find(x => x.id === p.id);
+  const origen = (s, p) => nivel(s).problemas.find(x => x.id === p.id);          // el reclamo tal como empezó
+  const defP = (s, p) => RECLAMOS.def(origen(s, p), p, mt(s), s.t >= turnos(s) - 1);
   function atiende(s, uid, i) {
     const p = s.prob.find(x => x.uid === uid), o = defP(s, p).op[i];
     if (p.hecho || o[1] > s.p) return null;
-    p.hecho = true; const r = tira(s, o, p.z, p.dim, false, p.lugar); p.ok = r.ok; if (r.ok) s.resueltos++; return r;
+    p.hecho = true; const r = tira(s, o, p.z, p.dim, false, p.lugar); p.ok = r.ok; if (o.acta) { p.firma = r.ok ? 1 : 2; r.vuelve = true; } else if (r.ok) s.resueltos++; return r;
   }
   const defD = s => nivel(s).decisiones.find(x => x.id === s.dec.id);
   function decide(s, i) { const o = defD(s).op[i]; if (s.dec.hecha || o[1] > s.p) return null; s.dec.hecha = true; return tira(s, o, s.dec.z, 0, true, '', o[0].length < 18 ? `${defD(s).n}: ${baja(o[0])}` : o[0]); }
@@ -387,41 +391,61 @@
     }
     return sal;
   }
-  // ---------- pavimentar cuadras elegidas en el mapa ----------
-  // calles.js mide el proyecto; aquí van las reglas. Es una obra más: gasta cupo, se vota si es cara y se inaugura. Solo hay calles para elegir en el distrito.
-  const PAV = { tope: 2, brecha: 8, queja: 'a-3', cuida: .12, gasta: [4, 2.4, .8] };          // gasta: vida que pierde el asfalto por mes según el gasto en mantenimiento
-  const pavHoy = s => s.obras.filter(o => o.cu && o.t === s.t).length;
-  const puedePavimentar = s => s.ni === 0 && s.libres > 0 && pavHoy(s) < PAV.tope;
-  // Zonas con pistas bastante peores a las que nunca les pavimentaste: reclaman si vas primero a otra
-  function reclaman(s, z) { const q = zest(s, z).q[2]; return s.zonas.filter(y => y.id !== z && y.q[2] <= q - PAV.brecha && !s.obras.some(o => o.cu && o.z === y.id)).sort((a, b) => a.q[2] - b.q[2]).slice(0, 2).map(y => y.id); }
-  function pavimento(s, z, ids) {
-    const x = g.CALLES.mide(s, z, ids), k = x.ids.length, v = x.c >= VOTA_DESDE;
-    return { ...x, id: 'pavimento', n: 'Pavimentar calles', dim: 2, cu: x.ids, lugar: `${k} ${k === 1 ? 'cuadra' : 'cuadras'} de ${zdef(s, z).n}`, queja: reclaman(s, z),
-      modos: [{ id: 'licitacion', c: x.c, vota: v, turnos: Math.ceil(R.mesesObra / mt(s)) }, { id: 'directa', c: x.c * 1.1, vota: v, turnos: Math.ceil(R.mesesObra / 2 / mt(s)), r: 13 }] };
-  }
-  const costoCuidar = o => r2(Math.max(.05, o.c * PAV.cuida));
-  function cuida(s, uid) { const o = s.obras.find(o => o.uid === uid), c = o && o.cu && costoCuidar(o); if (!o || !o.cu || !o.lista || o.v <= 0 || o.v > 85 || c > s.p || s.fase !== 'gestion') return null; s.p -= c; s.inv += c; s.m.sale += c; o.v = 100; return { c }; }
-  // El asfalto se gasta cada mes. Avisa cuando empieza a fallar y, si nadie lo cuida, vuelve a tener huecos.
+  // ---------- obras a mano: el jugador las traza en el mapa ----------
+  // calles.js, postes.js y agua.js miden el proyecto; aquí van las reglas. Son obras como las demás: gastan cupo, se votan si son caras y se inauguran. Solo en el distrito.
+  // Cada tipo se reconoce por su campo: `cu` cuadras pavimentadas, `luz` postes, `tubo` agua. `gasta`: vida que pierde por mes según el gasto en el servicio `area`.
+  const MANO = { tope: 2, brecha: 8, queja: 'a-3', cuida: .12, vieja: 45, tipos: {
+    cu: { dim: 2, area: 2, gasta: [4, 2.4, .8], n: 'Asfalto', cansa: ['El asfalto de {l} ya se está gastando.', 'El asfalto de {z} se gasta', 'Las pistas de {l} ya tienen grietas.', 'antes de que vuelvan los huecos'], muere: 'El asfalto de {l} volvió a llenarse de huecos: nadie le dio mantenimiento.', reclama: ['¿Y nuestras calles?', 'Vimos las máquinas en {z}. Aquí las pistas están peor y nadie ha venido a pavimentar.'] },
+    luz: { dim: 0, area: 2, gasta: [3.6, 2.2, .8], n: 'Postes', cansa: ['Ya fallan focos en {l}.', 'Fallan los postes de {z}', 'En {l} hay focos quemados y cables sueltos.', 'antes de que la zona quede a oscuras'], muere: 'Se apagaron {l}: nadie les dio mantenimiento.', reclama: ['Aquí seguimos a oscuras', 'Vimos los postes nuevos en {z}. Aquí hay más robos y las calles siguen sin luz.'] },
+    tubo: { dim: 1, area: 2, gasta: [3.2, 2, .7], n: 'Red de agua', cansa: ['Baja la presión del agua en {z}.', 'Llega poca agua a {z}', 'La bomba y la tubería de {z} ya fallan.', 'antes de que las casas vuelvan a quedarse sin agua'], muere: 'Se malogró la red de agua de {z}: las casas de arriba volvieron a quedarse sin agua.' } } };
+  const tipoMano = o => ['cu', 'luz', 'tubo'].find(k => o[k]) || null, manoHoy = s => s.obras.filter(o => tipoMano(o) && o.t === s.t).length;
+  const puedeAMano = s => s.ni === 0 && s.libres > 0 && manoHoy(s) < MANO.tope;
+  // Zonas bastante peores en ese servicio a las que nunca les hiciste una obra así: reclaman si vas primero a otra
+  function reclaman(s, z, k) { const d = MANO.tipos[k].dim, q = zest(s, z).q[d]; return s.zonas.filter(y => y.id !== z && y.q[d] <= q - MANO.brecha && !s.obras.some(o => o[k] && o.z === y.id)).sort((a, b) => a.q[d] - b.q[d]).slice(0, 2).map(y => y.id); }
+  const modosMano = (s, c, x = 1) => { const v = c * x >= VOTA_DESDE; return [{ id: 'licitacion', c: r2(c * x), vota: v, turnos: Math.ceil(R.mesesObra / mt(s)) }, { id: 'directa', c: r2(c * 1.1), vota: c * 1.1 >= VOTA_DESDE, turnos: Math.ceil(R.mesesObra / 2 / mt(s)), r: 13 }]; };
+  function pavimento(s, z, ids) { const x = g.CALLES.mide(s, z, ids), k = x.ids.length; return { ...x, id: 'pavimento', n: 'Pavimentar calles', dim: 2, cu: x.ids, lugar: `${k} ${k === 1 ? 'cuadra' : 'cuadras'} de ${zdef(s, z).n}`, queja: reclaman(s, z, 'cu'), modos: modosMano(s, x.c) }; }
+  function postes(s, z, ps) { const x = g.POSTES.mide(s, z, ps), k = x.luz.length * g.POSTES.grupo(s); return { ...x, id: 'postes', n: 'Postes de luz', dim: 0, lugar: `los ${k} postes de ${zdef(s, z).n}`, queja: reclaman(s, z, 'luz'), modos: modosMano(s, x.c) }; }
+  // Con Sedapal cuesta menos porque pone una parte. Por cuenta propia es más rápido, pero es una adjudicación directa.
+  function agua(s, z, t) { const x = g.AGUA.mide(s, z, t), M = modosMano(s, x.c, .85); return { ...x, id: 'agua', n: 'Agua para los cerros', dim: 1, lugar: `la red de agua de ${zdef(s, z).n}`, queja: [], modos: M }; }
+  const proyecto = (s, z, o) => o.cu ? pavimento(s, z, o.cu) : o.luz ? postes(s, z, o.luz) : agua(s, z, o.tubo);
+  const vacio = o => o.cu ? !o.cu.length : o.luz ? !o.ids.length : !o.casas;
+  const costoCuidar = o => r2(Math.max(.05, o.c * MANO.cuida));
+  function cuida(s, uid) { const o = s.obras.find(o => o.uid === uid), c = o && tipoMano(o) && costoCuidar(o); if (!c || !o.lista || o.v <= 0 || o.v > 85 || c > s.p || s.fase !== 'gestion') return null; s.p -= c; s.inv += c; s.m.sale += c; o.v = 100; return { c }; }
+  // Lo construido a mano se gasta cada mes. Avisa cuando empieza a fallar y, si nadie lo cuida, deja de servir.
   function desgasta(s, n, m) {
-    for (const o of s.obras) if (o.cu && o.lista && o.v > 0) {
-      const antes = o.v, z = zdef(s, o.z).n; o.v = Math.max(0, o.v - PAV.gasta[s.tope[areaDe(s, 2)]] * m);
-      if (!o.v) { mira(s, `Asfalto sin mantenimiento en ${z}`, () => aplica(s, `q-${Math.round(o.d * .5)} a-4`, o.z, 2)); n.push({ m: 1, z: o.z, c: 1, t: `El asfalto de ${o.lugar} volvió a llenarse de huecos: nadie le dio mantenimiento.` }); }
-      else if (antes > g.CALLES.GASTADA && o.v <= g.CALLES.GASTADA) { n.push({ m: 1, z: o.z, t: `El asfalto de ${o.lugar} ya se está gastando.` }); mensaje(s, { tipo: 'aviso', de: 'Oficina de Obras', a: `El asfalto de ${z} se gasta`, t: `Las pistas de ${o.lugar} ya tienen grietas. Dales mantenimiento en la sección Obras por ${soles(s, costoCuidar(o))}, antes de que vuelvan los huecos.` }); }
+    for (const o of s.obras) { const k = tipoMano(o), T = MANO.tipos[k]; if (!T || !o.lista || o.v <= 0) continue;
+      const antes = o.v, z = zdef(s, o.z).n, pon = t => t.replace('{l}', o.lugar).replace('{z}', z); o.v = Math.max(0, o.v - T.gasta[s.tope[areaDe(s, T.area)]] * m);
+      if (!o.v) { mira(s, `${T.n} sin mantenimiento en ${z}`, () => aplica(s, `q-${Math.round(o.d * .5)} a-4`, o.z, o.dim)); n.push({ m: 1, z: o.z, c: 1, t: pon(T.muere) }); }
+      else if (antes > MANO.vieja && o.v <= MANO.vieja) { n.push({ m: 1, z: o.z, t: pon(T.cansa[0]) }); mensaje(s, { tipo: 'aviso', de: 'Oficina de Obras', a: pon(T.cansa[1]), t: `${pon(T.cansa[2])} Dales mantenimiento en la sección Obras por ${soles(s, costoCuidar(o))}, ${T.cansa[3]}.` }); }
     }
   }
-  // `id` es una obra de la lista o un proyecto de `pavimento`
+  // `id` es una obra de la lista o un proyecto trazado en el mapa
   function construye(s, z, id, modo, tratos = {}) {
-    if (id.cu && (!id.cu.length || !puedePavimentar(s))) return null;
-    const o = id.cu ? pavimento(s, z, id.cu) : obrasEn(s, z).find(x => x.id === id), m = o && o.modos.find(x => x.id === modo);
+    const k = typeof id === 'object' && tipoMano(id); if (k && !puedeAMano(s)) return null;
+    const o = k ? proyecto(s, z, id) : obrasEn(s, z).find(x => x.id === id), m = o && !(k && vacio(o)) && o.modos.find(x => x.id === modo);
     if (!m || s.libres < 1) return null; const v = m.vota ? votos(s, { z, dim: o.dim, directa: modo === 'directa' }, tratos) : null, costo = m.c + (v ? v.costo : 0);
     if (costo > s.p || v && !v.pasa) return null; s.libres--;
     s.p -= costo; s.inv += m.c; s.m.sale += costo; if (modo === 'directa') s.m.directas++; if (m.r) s.r = lim(s.r + m.r);
-    s.obras.push({ uid: ++s.uid, ...(o.cu ? { cu: o.cu, a: o.a, c: m.c, v: 100 } : {}), id: o.id, z, n: o.n, dim: o.dim, d: o.d, lugar: o.lugar, pos: o.pos, t: s.t, falta: m.turnos + (v ? v.demora : 0), modo, lista: false, tot: m.turnos + (v ? v.demora : 0), cede: v && (v.b.find(y => y.trato && y.trato.id === 'foto') || {}).n || null });
+    s.obras.push({ uid: ++s.uid, ...(k ? { [k]: o[k], a: o.a, c: m.c, v: 100 } : {}), id: o.id, z, n: o.n, dim: o.dim, d: o.d, lugar: o.lugar, pos: o.pos, t: s.t, falta: m.turnos + (v ? v.demora : 0), modo, lista: false, tot: m.turnos + (v ? v.demora : 0), cede: v && (v.b.find(y => y.trato && y.trato.id === 'foto') || {}).n || null });
     for (const b of s.cj.b) if (b.deb && b.deb.z === z) { b.deb = null; b.an = Math.min(1, b.an + 1); }
     if (v) { s.m.vot = (s.m.vot || 0) + 1; for (const y of v.b) if (y.trato) { aplica(s, y.trato.fx + ' c+1', y.z); if (y.trato.compromiso) s.cj.b[y.i].deb = { z: y.z, t: plazo(s) }; } }
-    const queja = o.queja || []; for (const y of queja) aplica(s, PAV.queja, y);
-    if (queja.length) mensaje(s, { tipo: 'aviso', de: `Vecinos de ${zdef(s, queja[0]).n}`, a: '¿Y nuestras calles?', t: `Vimos las máquinas en ${zdef(s, z).n}. Aquí las pistas están peor y nadie ha venido a pavimentar.` });
+    const queja = o.queja || []; for (const y of queja) aplica(s, MANO.queja, y);
+    if (queja.length) { const [a, t] = MANO.tipos[k].reclama; mensaje(s, { tipo: 'aviso', de: `Vecinos de ${zdef(s, queja[0]).n}`, a, t: t.replace('{z}', zdef(s, z).n) }); }
     aplica(s, 'a+3', z); return { ok: true, p: 1, x: 0, v, txt: art(`${v ? `Aprobado con ${v.favor} de ${v.n} votos. ` : ''}Empieza la obra en ${o.lugar}.${queja.length ? ` Reclaman en ${queja.map(y => zdef(s, y).n).join(' y ')}, que están peor.` : ''}`), costo, fx: resumen(s, 'a+3' + (m.r ? ' r+13' : ''), o.dim) };
+  }
+
+  // ---------- reparto a los comedores ----------
+  // La ruta la mide comedores.js. s.com: cuántas veces seguidas se quedó sin alimentos cada comedor. A la segunda, duele más.
+  const REP = { come: 2, vuelve: 3, sin: 4, otra: 6 };
+  function dejaSin(s, c) { const v = s.com[c.i] = (s.com[c.i] || 0) + 1; aplica(s, `a-${v > 1 ? REP.otra : REP.sin}`, c.z); return v; }
+  function reparte(s, orden, extra) {
+    const C = g.COMEDORES; if (!C || !C.toca(s)) return null; const x = C.mide(s, orden, extra); if (!x.bien.length || x.c > s.p) return null; s.com = { ...s.com }; s.p -= x.c; s.m.sale += x.c; s.rep = { t: s.t, n: x.bien.length }; s.m.comen = (s.m.comen || 0) + x.gente;
+    for (const i of x.bien) { const c = x.r.l[i]; aplica(s, `a+${s.com[c.i] ? REP.vuelve : REP.come}`, c.z); s.com[c.i] = 0; } for (const i of x.sin) dejaSin(s, x.r.l[i]);
+    if (!x.sin.length) aplica(s, 'h+2'); anota(s, 'Repartir alimentos a los comedores', x.bien.length - x.sin.length * 1.5, zdef(s, x.r.l[x.bien[0]].z).n); return x;
+  }
+  function sinReparto(s, n) {
+    const C = g.COMEDORES; if (!C || !C.toca(s)) return; const l = C.reparto(s).l; s.com = { ...s.com }; s.rep = { t: s.t, n: 0 }; mira(s, 'Comedores sin alimentos', () => { l.forEach(c => dejaSin(s, c)); aplica(s, 'h-2'); }); anota(s, 'Dejar sin alimentos a los comedores', -6);
+    n.push({ m: 1, c: 1, t: `El camión de alimentos no salió: ${l.length} comedores se quedaron sin cocinar.` });
   }
 
   // ---------- bandeja de mensajes e inauguraciones ----------
@@ -617,7 +641,18 @@
     libro = {}; const zon = z => zdef(s, z).n;
     trabaja(s, n);
     if (s.eco && (s.t > s.eco.t || s.t === turnos(s) - 1)) { const x = s.eco; s.eco = null; mira(s, 'Volvió algo que creías resuelto', () => aplica(s, x.fx)); n.push({ m: 1, t: x.n }); }
-    for (const p of s.prob) if (!p.hecho) { const d = defP(s, p); mira(s, `Sin atender: ${baja(d.n)} en ${zon(p.z)}`, () => aplica(s, d.no, p.z, p.dim)); s.m.olvido++; anota(s, 'No atender: ' + baja(d.n), peso(d.no), p.lugar); n.push({ m: 1, z: p.z, c: 1, t: `Nadie atendió: ${d.n.toLowerCase()} en ${p.lugar}.` }); }
+    sinReparto(s, n);
+    const crece = [], fotos = [], nota = p => ({ id: p.id, z: p.z, dim: p.dim, lugar: p.lugar, pos: p.pos, g: 2 }), queda = s.t < turnos(s) - 1 && !g.SINCRECER;
+    for (const p of s.prob) if (!p.hecho) {
+      const d = defP(s, p); mira(s, `${p.g ? 'Ignoraste la protesta' : 'Sin atender'}: ${baja(p.g ? origen(s, p).n : d.n)} en ${zon(p.z)}`, () => aplica(s, d.no, p.z, p.dim)); s.m.olvido++; anota(s, (p.g ? 'Ignorar una protesta: ' : 'No atender: ') + baja(origen(s, p).n), peso(d.no), p.lugar);
+      n.push({ m: 1, z: p.z, c: 1, t: `Nadie atendió: ${d.n.toLowerCase()} en ${p.lugar}.` });
+      if (p.g) fotos.push(RECLAMOS.portada(origen(s, p), p, m, s.ni, zon(p.z))); else if (queda) crece.push(nota(p));
+    } else if (p.firma && queda) crece.unshift({ ...nota(p), v: 1, ...(p.firma === 1 ? { acta: 1 } : { sin: 1 }) });
+    // Vuelven primero las protestas aplazadas y después los reclamos de las zonas que menos te aprueban
+    crece.sort((a, b) => (b.v || 0) - (a.v || 0) || zest(s, a.z).a - zest(s, b.z).a); s.crece = crece.slice(0, RECLAMOS.TOPE);
+    for (const x of s.crece) if (!x.v) n.push({ m: 1, z: x.z, t: `Nadie atendió «${baja(origen(s, x).n)}» en ${x.lugar}. Los vecinos ya convocan a una protesta.` });
+    for (const f of fotos) f.b = art(f.b);
+    s.m.portadas = (s.m.portadas || 0) + fotos.length;
     if (s.inc && s.inc.visto && !s.inc.hecho) { mira(s, `Accidente sin atender en ${zon(s.inc.z)}`, () => aplica(s, defA(s).no, s.inc.z, 2)); n.push({ m: 1, z: s.inc.z, c: 1, t: `Nadie atendió el accidente en ${s.inc.lugar}.` }); }
     N.planes.forEach(([, d], i) => { for (const z of s.zonas) for (const k of d) z.q[k] = lim(z.q[k] + R.efectoPlan[s.tope[i]] * m * (.75 + z.q[k] / 200 * (s.tope[i] < 2 ? 1 : -1) + .25)); });
     for (const o of s.obras) if (!o.lista) {
@@ -651,7 +686,7 @@
     s.jaque = false; s.mocion = s.con < VACA; if (s.mocion) { n.push({ m: 1, t: `Presentaron una moción de vacancia. Si tu apoyo sigue debajo de ${VACA}% al cerrar el próximo periodo, dejas el cargo.` }); }
     else if (s.con < VACA + 8) n.push({ m: 1, t: `${N.consejo}: ya hablan de sacarte del cargo.` });
     const consulta = avanzaRevocatoria(s, n, ej, antes); if (consulta && consulta.fuera) { n.forEach(x => x.t = art(x.t)); return { ...fin(s, 'revocatoria', n), consulta }; }
-    n.forEach(x => x.t = art(x.t)); s.noticias = n; const res = { n, neto, consulta, dif: aprob(s) - antes };
+    n.forEach(x => x.t = art(x.t)); s.noticias = n; const res = { n, neto, fotos, consulta, dif: aprob(s) - antes };
     s.t++;
     if (s.t >= turnos(s)) { balance(s); return res; }
     s.libres = topeObras(s); problemasNuevos(s); decisionNueva(s); accidenteNuevo(s); planeaCrisis(s); return res;
@@ -701,5 +736,5 @@
     if (!s.elec.gana) { s.fase = 'fin'; s.motivo = 'derrota'; s.elec = null; return; }
     const t = s.elec.t; s.votoGanado = Math.round(t * 10) / 10; s.r *= .7; s.promesa = s.nuevaProm; s.elec = null; abreNivel(s, s.ni + 1, 52 + (t - 50) * .8);
   }
-  g.MOTOR = { pavimento, puedePavimentar, PAV, cuida, costoCuidar, planeaCrisis, tocaCrisis, estalla, crisis, enfrenta, vaca, fuentes, cobra, porCobrar, alCerrar, servicios, gestiones, topeGes, gestiona, metas, ejecucion, EJ_MIN, VACA, FIRMAS, firmas, votoSi, DEFENSA, defiende, estilo, responde, contesta, cierraDebate, inaugura, inauguraTodas, invitaciones, avance, FIESTA, genero, votos, plazo, cargoDe, MODOS, R, lugares, nuevo, empieza, atiende, atiendeAccidente, defA, decide, obrasEn, construye, termina, retira, campana, eventoCampana, prometeCampana, juegaCampana, eleccion, trasEleccion, intencion, aprob, media, calidad, nivel, turnos, mt, periodo, fecha, soles, resumen, preve, topeObras, migra, foto, cambios, causas, pinta, FALLA, FISCAL, candidatos, nombra, falta, nomT, puesto, rango, informe, despide, gasta, texto, areaDe, zdef, zest, defP, defD, pon };
+  g.MOTOR = { reparte, REP, pavimento, postes, agua, puedeAMano, MANO, tipoMano, cuida, costoCuidar, planeaCrisis, tocaCrisis, estalla, crisis, enfrenta, vaca, fuentes, cobra, porCobrar, alCerrar, servicios, gestiones, topeGes, gestiona, metas, ejecucion, EJ_MIN, VACA, FIRMAS, firmas, votoSi, DEFENSA, defiende, estilo, responde, contesta, cierraDebate, inaugura, inauguraTodas, invitaciones, avance, FIESTA, genero, votos, plazo, cargoDe, MODOS, R, lugares, nuevo, empieza, atiende, atiendeAccidente, defA, decide, obrasEn, construye, termina, retira, campana, eventoCampana, prometeCampana, juegaCampana, eleccion, trasEleccion, intencion, aprob, media, calidad, nivel, turnos, mt, periodo, fecha, soles, resumen, preve, topeObras, migra, foto, cambios, causas, pinta, FALLA, FISCAL, candidatos, nombra, falta, nomT, puesto, rango, informe, despide, gasta, texto, areaDe, zdef, zest, defP, defD, pon };
 })(globalThis);
