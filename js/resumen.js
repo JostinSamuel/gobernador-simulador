@@ -7,7 +7,7 @@
 
   // ---------- lectura de los datos ----------
   function lee(x, dist) {
-    const m = x.m, s = { ni: x.ni, dist }, N = M.cargoDe(s, x.ni), a0 = m.h[0][0], ini = m.h[0][1], fin = m.h[m.h.length - 1][1], dif = fin - ini, pct = m.total ? Math.round(m.bien / m.total * 100) : 0;
+    const m = x.m, s = { ni: x.ni, dist }, N = M.cargoDe(s, x.ni), a0 = m.h[0][0], ini = m.h[0][1], fin = m.h[m.h.length - 1][1] - (x.deuda || 0), dif = fin - ini, pct = m.total ? Math.round(m.bien / m.total * 100) : 0;
     let mejor = 1; m.h.forEach((h, i) => { if (i && h[0] > m.h[mejor][0]) mejor = i; });
     const nom = id => N.zonas.find(z => z.id === id).n, zs = m.z.slice().sort((a, b) => b[1] - a[1]), arriba = m.z.filter(z => z[1] >= 50).length;
     const suben = N.temas.map((t, i) => ({ t, a: m.q0[i], b: m.q1[i] })), buenas = m.nota.filter(n => n[1] > 0).slice(0, 3), malas = m.nota.filter(n => n[1] < 0).reverse().slice(0, 3);
@@ -15,6 +15,7 @@
   }
   function estilo(x, m, dif, pct) {
     const porTurno = x.obras / Math.max(1, m.h.length - 1);
+    if (x.final === 'quiebra') return ['En números rojos', `Dejaste ${x.obras === 1 ? 'una obra' : `${x.obras} obras`} y ni un sol para mantenerlas.`];
     if (m.r >= 60) return ['Al filo de la ley', 'Tomaste atajos y la Fiscalía tomó nota.'];
     if (m.olvido > x.resueltos) return ['Piloto automático', 'Muchos pendientes se quedaron esperando.'];
     if (x.aprob >= 65 && x.cumplida) return ['Palabra cumplida', 'Prometiste, cumpliste y la gente lo sabe.'];
@@ -103,7 +104,7 @@
     const { x, m, N } = d, per = m.ultimo, mx = Math.max(...m.h.map(h => h[1]), 1), li = (l, no) => l.length ? l.map(n => `<li><b>${e(n[0])}</b>${n[2] ? `<small>${e(n[2])}</small>` : ''}</li>`).join('') : `<li>${no}</li>`;
     return [
       [X.rosa, '#fff', `<p>Tu popularidad en ${e(x.corto)}</p>${mega(x.aprob + '%')}${curva(d)}<p>Empezaste en ${Math.round(d.a0)}%. Tu mejor momento fue ${N.id === 'distrito' ? 'el' : 'en'} ${e(per[d.mejor - 1])}, con ${Math.round(m.h[d.mejor][0])}%.</p><p>${d.arriba} de ${m.z.length} zonas te aprueban. Donde más te quieren es ${e(d.nom(d.zs[0][0]))}, con ${d.zs[0][1]}%. Donde menos, ${e(d.nom(d.zs[d.zs.length - 1][0]))}, con ${d.zs[d.zs.length - 1][1]}%.</p>`],
-      [d.dif >= 0 ? X.bien : X.rojo, '#fff', `<p>${d.dif >= 0 ? 'Cerraste en verde' : 'Cerraste en rojo'}</p>${mega((d.dif >= 0 ? '+' : '') + d.plata(d.dif))}<p>Recibiste ${d.plata(d.ini)} y dejas ${d.plata(d.fin)}.</p><div class="columnas" role="img" aria-label="Presupuesto al cierre de cada periodo: ${m.h.slice(1).map((h, i) => per[i] + ' ' + d.plata(h[1])).join(', ')}">${m.h.slice(1).map((h, i) => `<div><i class="${h[1] >= m.h[i][1] ? 'mas' : 'menos'}" style="height:${Math.max(3, h[1] / mx * 100)}%"></i></div>`).join('')}</div><p class="ejes"><span>${e(per[0])}</span><span>${e(per[per.length - 1])}</span></p><p>En total entraron ${d.plata(m.entra)} y gastaste ${d.plata(m.sale)}.</p>`],
+      [d.dif >= 0 ? X.bien : X.rojo, '#fff', `<p>${d.dif >= 0 ? 'Cerraste en verde' : 'Cerraste en rojo'}</p>${mega((d.dif >= 0 ? '+' : '') + d.plata(d.dif))}<p>Recibiste ${d.plata(d.ini)} y dejas ${x.deuda ? `una deuda de ${d.plata(x.deuda)}` : d.plata(d.fin)}.${m.fijo ? ` Mantener tus obras costó ${d.plata(m.fijo)}.` : ''}</p><div class="columnas" role="img" aria-label="Presupuesto al cierre de cada periodo: ${m.h.slice(1).map((h, i) => per[i] + ' ' + d.plata(h[1])).join(', ')}">${m.h.slice(1).map((h, i) => `<div><i class="${h[1] >= m.h[i][1] ? 'mas' : 'menos'}" style="height:${Math.max(3, h[1] / mx * 100)}%"></i></div>`).join('')}</div><p class="ejes"><span>${e(per[0])}</span><span>${e(per[per.length - 1])}</span></p><p>En total entraron ${d.plata(m.entra)} y gastaste ${d.plata(m.sale)}.</p>`],
       [X.sol, X.tinta, `<p>${x.obras === 1 ? 'Entregaste' : 'Obras entregadas'}</p>${mega(x.obras === 1 ? '1 obra' : x.obras)}${m.obras.length ? `<ul>${m.obras.slice(0, 3).map(o => `<li><b>${e(o[0])}</b><small>${e(o[1])}</small></li>`).join('')}${m.obras.length > 3 ? `<li>y ${m.obras.length - 3} más</li>` : ''}</ul>` : '<p>No llegaste a inaugurar ninguna.</p>'}${m.vot ? `<p>${m.vot === 1 ? 'Ganaste 1 votación' : `Ganaste ${m.vot} votaciones`} en el ${x.ni === 2 ? 'Congreso' : 'concejo'}.</p>` : ''}${m.fiestas ? `<p>Cortaste la cinta en ${m.fiestas === 1 ? '1 inauguración' : `${m.fiestas} inauguraciones`}.</p>` : ''}<div class="temas">${d.suben.map(t => `<div><span>${t.t}</span><b class="num">${t.a} <span aria-label="a">→</span> ${t.b}</b><em class="${t.b >= t.a ? 'mas' : 'menos'}">${t.b >= t.a ? '+' : '-'}${Math.abs(t.b - t.a)}</em></div>`).join('')}</div>`],
       [X.tinta, '#fff', `<p>De tus decisiones</p>${mega(d.pct + '%')}<p>salió bien. ${d.fallo ? `Cuando algo falló, casi siempre fue porque ${d.fallo}.` : ''}</p><h3 class="ver">Aciertos</h3><ul class="ver">${li(d.buenas, 'Nada que presumir.')}</ul><h3 class="mal">Desaciertos</h3><ul class="mal">${li(d.malas, 'Ninguno grave.')}</ul>`],
       [X.mar, '#fff', `<div class="final"><div><p>Tu estilo de gobierno</p><strong class="estilo num">${d.estilo[0]}</strong><p>${d.estilo[1]}</p></div><img alt="Tarjeta con el resumen de tu mandato">${acciones}</div>`]];

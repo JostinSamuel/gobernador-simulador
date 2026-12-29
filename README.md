@@ -27,8 +27,9 @@ Para empezar buscas tu distrito por nombre, por sector o en el mapa de Lima. El 
 11. **Tu rival.** Un personaje inventado te critica al cerrar cada periodo, según lo que hiciste mal. Puedes responderle sin gastar agenda. Mientras más fuerte llega a la campaña, menos votos tienes.
 12. **Debate.** Antes de cada elección respondes cuatro ataques sobre tu propia gestión y haces una pregunta, con 20 segundos por respuesta. No hay azar: ganan las respuestas ciertas. También se puede jugar sin reloj.
 13. **Ingresos.** Cada pendiente que resuelves hace entrar una parte del dinero del periodo, y el resto llega al cierre. En la sección Ingresos ves de dónde sale, haces gestiones para conseguir más (2 por semestre en el distrito, 3 por año después) y sigues las metas que premia el Ministerio de Economía. El dinero rápido casi siempre cuesta aprobación, reputación o ingresos futuros.
-14. **Crisis.** Después del primer año, una o dos veces por mandato (hasta tres si gobiernas mal), salta una ventana de último minuto con una escena animada: audio filtrado, allanamiento, reportaje, extorsión, desalojo, desastre, un aliado que se voltea y, en la presidencia, paro, renuncia del gabinete o pedido de vacancia. La noticia ya cuesta algo al aparecer y tienes 15 segundos para decidir (20 en los desastres); si no respondes, pasa lo peor. No hay sorteo en el resultado: ves de qué depende cada opción, pero no si te alcanza. Lo que tapas vuelve en la campaña. El allanamiento llega solo con riesgo legal crítico. También se puede jugar sin reloj.
-15. **Sonidos.** Notas cortas y suaves avisan logros, pérdidas, votaciones, inauguraciones, accidentes y elecciones. El botón del parlante los apaga, y el juego recuerda tu elección.
+14. **Deudas y quiebra.** Cada obra terminada cuesta todos los periodos: luz, agua, limpieza y personal. Esa cuenta llega al cerrar, y antes de empezar una obra ves cuánto será. Si no te alcanza, lo que falta queda como deuda, con intereses: no pagas sueldos, tus obras se paralizan y no puedes empezar otras. Tres cierres seguidos con deuda en el distrito, o dos en Lima y la presidencia, terminan en quiebra y dejas el cargo. Sales pagando en Ingresos, bajando el gasto en servicios o consiguiendo dinero. Una vez por mandato puedes pedir más tiempo. El juego te avisa para cuántos periodos alcanza el dinero si sigues gastando igual.
+15. **Crisis.** Después del primer año, una o dos veces por mandato (hasta tres si gobiernas mal), salta una ventana de último minuto con una escena animada: audio filtrado, allanamiento, reportaje, extorsión, desalojo, desastre, un aliado que se voltea y, en la presidencia, paro, renuncia del gabinete o pedido de vacancia. La noticia ya cuesta algo al aparecer y tienes 15 segundos para decidir (20 en los desastres); si no respondes, pasa lo peor. No hay sorteo en el resultado: ves de qué depende cada opción, pero no si te alcanza. Lo que tapas vuelve en la campaña. El allanamiento llega solo con riesgo legal crítico. También se puede jugar sin reloj.
+16. **Sonidos.** Notas cortas y suaves avisan logros, pérdidas, votaciones, inauguraciones, accidentes y elecciones. El botón del parlante los apaga, y el juego recuerda tu elección.
 
 La partida se guarda sola en el navegador. No hay servidor ni base de datos.
 
@@ -66,6 +67,7 @@ Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chr
 | `js/causas.js` | De qué depende cada opción: gerente, gasto, vecinos, apoyo político, reputación y más. |
 | `js/gerentes.js` | Los textos y números de los gerentes: tipos, virtudes y defectos. |
 | `js/ingresos.js` | De dónde sale el dinero en cada cargo, las gestiones para conseguir más y sus montos. |
+| `js/quiebra.js` | Cuánto cuesta mantener cada obra y qué pasa en cada cierre con deuda. Las reglas están en `js/motor.js` (`cuentas`, `alcance`, `fijo`). |
 | `js/debate.js` | El debate animado. Sus preguntas se arman en `js/motor.js` (`armaDebate`). |
 | `js/sonido.js` | Los sonidos y el botón para apagarlos. Se generan con código, sin archivos de audio. |
 | `js/resumen.js` | El resumen de cada mandato y las tarjetas para copiar como imagen. |
@@ -79,6 +81,7 @@ Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chr
 | `datos/` | Mapas ya procesados. |
 | `herramientas/` | Scripts de Python que generaron `datos/` desde Overture Maps. |
 | `pruebas/simular.js` | Juega miles de partidas para medir la dificultad: `npm run simular`, o `node pruebas/simular.js comas` para un solo distrito. |
+| `pruebas/deudas.js` | Comprueba las reglas de deudas y quiebra: `node pruebas/deudas.js`. |
 
 ## Gestión detallada (pendiente)
 
@@ -104,6 +107,7 @@ Las reglas ya se calculan por mes. En `js/motor.js`, `MODOS.detallada` define tu
 - Real y simplificado: en Lima Metropolitana, las municipalidades distritales manejan el Programa de Complementación Alimentaria con dinero que transfiere el Midis. Los comedores del juego, sus nombres, comensales y ubicación son inventados, y el tráfico se ajusta para que la ruta sea un reto en distritos grandes y chicos.
 - Inventado: qué cuadras son de tierra, tienen huecos o están bien. Se reparten según el puntaje de pistas de cada zona y cambian en cada partida. Los precios por metro son aproximados. Que las avenidas grandes no se elijan es una regla del juego.
 - Inventados: el rival, bancadas, puntajes de cada zona, montos del presupuesto, personajes, gerentes y lo que pide cada opción.
+- Regla del juego: la quiebra. En la vida real una municipalidad endeudada sigue funcionando y su alcalde no deja el cargo solo por eso. Los costos de mantener cada obra, los intereses y los plazos son inventados.
 - Inventado: la portada del día. No corresponde a ningún diario real.
 
 Datos de mapa: © colaboradores de OpenStreetMap y Overture Maps Foundation (ODbL). Relieve: Terrain Tiles en AWS.
