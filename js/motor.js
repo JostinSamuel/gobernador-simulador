@@ -8,7 +8,7 @@
     detallada: { n: 'Gestión detallada', meses: { distrito: 1, lima: 1, pais: 1 }, obras: { 1: 1 }, problemas: { 1: 1 }, listo: false }
   };
   // `problemas` llena la agenda (se pueden atender todos). `obras` es el máximo de obras que se inician por turno, sumando todas las zonas.
-  const R = { ingreso: 2.1, costoPlan: [.15, .4, .75], efectoPlan: [-1.3, -.25, .65], ritmoAprob: .045, desgaste: .5, mesesObra: 9, exige: [.05, .16, .22], flojo: 50 };
+  const R = { ingreso: 2.1, costoPlan: [.15, .4, .75], efectoPlan: [-1.3, -.25, .65], ritmoAprob: .045, desgaste: .45, mesesObra: 9, exige: [.02, .14, .18], flojo: 50 };
   const lim = (x, a = 0, b = 100) => Math.max(a, Math.min(b, x));
   const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const lugares = {};               // lugares[fuente][zona][tipo] = [[nombre, [lon, lat]], ...]
@@ -841,7 +841,7 @@
 
   function campana(s) {
     const x = s.tray[s.tray.length - 1]; s.fase = 'campana'; s.paso = 0; s.votos = 0;
-    s.base = 26 + (x.aprob - 54) * .55 + (s.h - 50) * .12 - Math.max(0, s.r - 25) * .12 - s.ni * 4 - (s.riv.f - 40) * .12 - s.osc.pr * .1;
+    s.base = 27 + (x.aprob - 54) * .55 + (s.h - 50) * .12 - Math.max(0, s.r - 25) * .12 - s.ni * 4 - (s.riv.f - 40) * .12 - s.osc.pr * .1;
     s.opProm = opcionesPromesa(s, s.ni + 1);
     const hs = s.osc.caso ? 'caso' : s.tapado ? 'tapado' : s.r > 40 ? 'riesgo' : x.obra ? 'obra' : null;
     const c = C.campana.filter(e => !e.viejo).map(e => e.id).sort(() => azar(s) - .5);
