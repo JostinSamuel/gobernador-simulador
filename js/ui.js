@@ -14,7 +14,7 @@
   P.sobre = 'M7.500 3h9l2 7H22v2H2v-2h3.500zM7 14a3.500 3.500 0 013.400 2.700h3.200A3.500 3.500 0 1117 21a3.500 3.500 0 01-3.400-2.700h-3.200A3.500 3.500 0 117 14z';
   const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${P[k]}"/></svg>`;
   const cuenta = (n, a, b) => `${n} ${n === 1 ? a : b}`, PR = n => cuenta(n, 'problema resuelto', 'problemas resueltos');
-  let s = null, relojInc = 0, capa = -1, tab = 'agenda', ocupado = false, sel = 0, capasAbiertas = false, previo = null, cerca = false;
+  let s = null, relojInc = 0, capa = -1, tab = 'agenda', ocupado = false, sel = 0, capasAbiertas = false, previo = null, cerca = false, amplio = false;
   const cuadro = { nombre: '', perfil: 'dirigente', dist: 'chorrillos' };
   const elegido = () => C.DISTRITOS.find(d => d.fuente === cuadro.dist);
   // Lee los lugares reales del distrito (avenidas, parques, colegios) y les suma los puntos propios definidos en distritos.js
@@ -27,8 +27,10 @@
   }
   const sinMapa = N => pon(`<h2>No cargó el mapa de ${e(N.corto)}</h2><p>Revisa tu conexión y vuelve a intentar.</p><div class="pie"><button class="btn" data-a="r">Volver al inicio</button></div>`, { r: () => { s = null; hud(); inicio(); fondo(); } });
 
-  const guarda = () => { try { localStorage.setItem(CLAVE, JSON.stringify(s)); } catch { } };
-  const carga = () => { try { const x = JSON.parse(localStorage.getItem(CLAVE)); return x && x.v >= 2 ? M.migra(x) : null; } catch { return null; } };
+  // Las partidas de prueba se guardan aparte, para no tocar la partida de verdad. Los atajos solo aparecen en la computadora de quien desarrolla.
+  const PRUEBA = 'gobernanza-prueba', LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname), clave = () => s && s.prueba ? PRUEBA : CLAVE;
+  const guarda = () => { try { localStorage.setItem(clave(), JSON.stringify(s)); } catch { } };
+  const carga = (k = CLAVE) => { try { const x = JSON.parse(localStorage.getItem(k)); return x && x.v >= 2 ? M.migra(x) : null; } catch { return null; } };
   function pon(html, acc = {}) { panel.innerHTML = html; panel.classList.toggle('noche', html.includes('data-noche')); panel.scrollTop = 0; panel.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => {
     if (ocupado) return;
     // Donde no hay firma, el primer toque elige y el segundo confirma
@@ -42,7 +44,7 @@
   function ponVista(v) {
     if (previo && v !== 'decidir' && v !== 'papel') { previo = null; hud(); pinta(); }
     const antes = vista(); marco.dataset.vista = v;  barra.hidden = v !== 'mapa' && v !== 'tab'; if (v === antes) return false;
-    if (cerca) { cerca = false; hud(); pinta(); } margen(); return true;
+    if (cerca || amplio) { cerca = amplio = false; hud(); pinta(); } margen(); return true;
   }
   const efs = l => l.length ? l.map(x => `<span class="${x.bueno ? 'sube' : 'baja'}">${e(x.n)}\u00a0<b class="monto${x.k === '$' || x.k === 'i' ? ' plata' : ''}">${x.txt.replace(/ /g, '\u00a0')}</b></span>`).join(', ') : '<span class="gris">sin cambios</span>';
   // ---------- qué pide cada opción ----------
@@ -58,11 +60,13 @@
   };
   const logros = (v, bien, mal) => v === 'si' ? `Resultado: ${bien}` : v === 'no' ? `Así como estás: ${mal}<br>Con todo listo: ${bien}` : `Si sale bien: ${bien}<br>Si sale mal: ${mal}`;
 
+  // En computadora el mapa ocupa toda la pantalla y la columna de la derecha va encima
+  const columna = () => Math.min(640, Math.max(430, innerWidth * .36));      // igual que --zona en estilo.css
   function margen() {
     const m = chico(), alto = panel.offsetHeight;
     marco.style.setProperty('--abajo', (m ? alto + (barra.hidden ? 0 : barra.offsetHeight) : 0) + 'px');
     MAPA.margen(m ? { top: s && s.zonas ? 140 : 20, left: 14, right: 14, bottom: alto + (barra.hidden ? 0 : barra.offsetHeight) + 8 }
-      : { top: s && s.zonas ? 145 : 30, left: 30, right: 30, bottom: 50 });
+      : { top: s && s.zonas ? 145 : 30, left: 30, right: columna() + 30, bottom: 50 });
   }
   // ---------- animación de indicadores ----------
   const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -103,8 +107,8 @@
     $('hud').innerHTML = `<div class="cargo"><h2>${e(M.genero(s, N.cargo))}</h2><span>${s.fase !== 'gestion' ? 'Fin del mandato' : innerWidth <= 860 ? M.periodo(s).replace('Primer semestre de', '1.er sem.').replace('Segundo semestre de', '2.º sem.') : M.periodo(s)}</span></div>
       <div class="cifras">${[[y.deuda ? `Debes ${M.soles(s, y.deuda)}` : 'Presupuesto', M.soles(s, y.p), !!y.deuda], ['Aprobación', Math.round(M.aprob(y)) + '%', a < 40], [s.ni === 2 ? 'Congreso' : 'Concejo', Math.round(y.con) + '%', s.con < 25], ['Riesgo legal', r, s.r >= 45]].map(([t, v, mal], i) => `<dl><dt ${!i && mal ? 'class="debes"' : ''}>${t}</dt><dd data-k="${['p', 'a', 'con', 'r'][i]}" class="num ${mal ? 'baja' : ''}"><span>${v}</span>${pre(['p', 'a', 'con', 'r'][i])}</dd></dl>`).join('')}</div>`;
     const T = ['Aprobación', ...N.temas], c = $('capas');
-    c.innerHTML = previo ? `<p class="previa">${previo.v === 'duda' || previo.v === 'suerte' ? 'Si sale bien, a' : 'A'}sí quedaría: ${T[previo.tema + 1].toLowerCase()}</p>` : `<button type="button" class="ver" aria-expanded="${capasAbiertas}">${ico('zonas')}Ver: ${T[capa + 1].toLowerCase()}</button>${capasAbiertas ? T.map((t, i) => `<button type="button" aria-pressed="${capa === i - 1}" data-c="${i - 1}">${t}</button>`).join('') : ''}${cerca && !chico() && vista() === 'mapa' ? '<button type="button" class="todo">Ver todo el mapa</button>' : ''}`;
-    c.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if (b.classList.contains('todo')) { aleja(); return MAPA.encuadra(900); } if (b.dataset.c) capa = +b.dataset.c; capasAbiertas = !b.dataset.c && !capasAbiertas; hud(); pinta(); }));
+    c.innerHTML = previo ? `<p class="previa">${previo.v === 'duda' || previo.v === 'suerte' ? 'Si sale bien, a' : 'A'}sí quedaría: ${T[previo.tema + 1].toLowerCase()}</p>` : `<button type="button" class="ver" aria-expanded="${capasAbiertas}">${ico('zonas')}Ver: ${T[capa + 1].toLowerCase()}</button>${capasAbiertas ? T.map((t, i) => `<button type="button" aria-pressed="${capa === i - 1}" data-c="${i - 1}">${t}</button>`).join('') : ''}${!chico() && vista() === 'mapa' && (cerca || s.ni === 0) ? `<button type="button" class="todo">${amplio ? 'Volver a la ciudad' : 'Ver todo el mapa'}</button>` : ''}`;
+    c.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if (b.classList.contains('todo')) { const v = amplio = !amplio; cerca = false; hud(); return MAPA.encuadra(900, v); } if (b.dataset.c) capa = +b.dataset.c; capasAbiertas = !b.dataset.c && !capasAbiertas; hud(); pinta(); }));
   }
   const vals = () => { const k = previo ? previo.tema : capa; return Object.fromEntries((previo ? previo.x : s).zonas.map(z => [z.id, k < 0 ? z.a : z.q[k]])); };
   // ---------- lugares públicos y accidentes ----------
@@ -217,14 +221,16 @@
     }).catch(x => { console.warn(x); mapita.remove(); });
   }
   function inicio() {
-    $('juego').classList.add('inicio'); const g = carga();
+    $('juego').classList.add('inicio'); const g = carga(), gp = LOCAL ? carga(PRUEBA) : null;
     pon(`<h1>GobiernaPe</h1><p class="lema">De alcalde a presidente</p>
       <div class="escalera">${['Alcaldía de ' + elegido().corto, 'Lima Metropolitana', 'Presidenciales (Perú)'].map((x, i) => `<span class="${i ? '' : 'ya'}">${x}</span>`).join('')}</div>
       ${g && g.fase !== 'fin' ? `<button class="btn sec" data-a="sigue">Continuar como ${e(M.genero(g, M.nivel(g).cargo))}</button>` : ''}
+      ${LOCAL ? `<div class="prueba"><b>Solo en tu computadora</b>${gp && gp.fase !== 'fin' ? `<button class="btn sec" data-a="sigueprueba">Seguir la prueba como ${e(M.genero(gp, M.nivel(gp).cargo))}</button>` : ''}<div class="dos"><button class="btn sec" data-a="prueba" data-v="2">Probar la presidencia</button><button class="btn sec" data-a="prueba" data-v="1">Probar la alcaldía de Lima</button></div><small>Empieza de cero en ese cargo. Tu partida guardada no cambia.</small></div>` : ''}
       <h3>Elige tu distrito</h3>${eligeDistrito()}<p id="resena">${e(elegido().t)}</p>
       <label class="campo" for="nombre">Tu nombre<input id="nombre" maxlength="22" autocomplete="off" placeholder="Como saldrá en la cédula" value="${e(cuadro.nombre)}" aria-describedby="falta-nombre"><small id="falta-nombre" role="alert"></small></label>
       <div class="perfiles" role="group" aria-label="Perfil">${C.PERFILES.map(p => `<button type="button" data-p="${p.id}" aria-pressed="${p.id === cuadro.perfil}"><b>${p.n}</b>${p.t}</button>`).join('')}</div>
       <div class="pie"><button class="btn" data-a="ya">Empezar campaña</button></div><p class="creditos">${$('credito').innerHTML}</p>`, {
+      prueba: v => prueba(+v), sigueprueba: () => { s = gp; $('juego').classList.remove('inicio'); entra(); },
       sigue: () => { s = g; $('juego').classList.remove('inicio'); entra(); },
       ya: async () => { if (!nombreListo()) return; const N = elegido(); ocupado = true; const ok = await traeDistrito(N); ocupado = false; if (!ok) return sinMapa(N); s = M.nuevo({ dist: N.fuente, nombre: cuadro.nombre.trim().replace(/\s+/g, ' '), perfil: cuadro.perfil, seed: Date.now() % 2147483647 }); promesa(); }
     });
@@ -232,6 +238,13 @@
     $('nombre').addEventListener('input', x => { cuadro.nombre = x.target.value; if ($('falta-nombre').textContent && !errorNombre()) avisaNombre(''); });
     $('nombre').addEventListener('keydown', x => { if (x.key === 'Enter' && !x.isComposing) panel.querySelector('[data-a=ya]').click(); });
     panel.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => { cuadro.perfil = b.dataset.p; panel.querySelectorAll('[data-p]').forEach(c => c.setAttribute('aria-pressed', c === b)); }));
+  }
+  // Entra directo a un cargo superior, como si acabaras de ganar la elección con 57%
+  async function prueba(ni) {
+    if (ocupado) return; const N = elegido(); ocupado = true; const ok = await traeDistrito(N); ocupado = false; if (!ok) return sinMapa(N);
+    const x = M.nuevo({ dist: N.fuente, nombre: cuadro.nombre.trim().replace(/\s+/g, ' ') || 'Prueba', perfil: cuadro.perfil, seed: Date.now() % 2147483647 }); x.prueba = true;
+    M.empieza(x, 0); x.ni = ni - 1; x.tray = [{ aprob: 55 }]; M.campana(x); M.prometeCampana(x, 0); x.tray = []; x.elec = { gana: true, t: 57 }; M.trasEleccion(x);
+    s = x; $('juego').classList.remove('inicio'); entra(true);
   }
   const promesas = () => s.opProm.map((p, i) => `<button class="op" data-a="op" data-v="${i}"><b>Mejorar ${e(p.n)}</b><span class="num">${p.meta}</span><span class="ef gris">Debe llegar a ${p.meta} de 100 antes de que termine tu mandato.</span></button>`).join('');
   function promesa() {
@@ -386,17 +399,16 @@
       tab: t => { tab = t; agenda(); }, zona, concejo, rival, revocatoria, bandeja, invitacion, todas, verobra, pav: z => pavimentar(z), luz: z => AM.luz(z), tubo: z => AM.tubo(z), cuida: u => { const a = M.foto(s), r = M.cuida(s, +u); if (!r) return; SONIDO.toca('logro'); const y = panel.scrollTop; refresca(); animaHud(M.cambios(s, a, M.foto(s))); agenda(); panel.scrollTop = y; }, cobrar, turbio: v => trampa(v), calla: u => trampa('calla', +u), lugar: i => lugar(+i), calles: () => { VIDA.activa(!VIDA.on); agenda(); }, plan: v => { M.gasta(s, +v[0], +v[1]); guarda(); const y = panel.scrollTop; agenda(); panel.scrollTop = y; }, informe, cambia, gestion,
       paga: () => { const a = M.foto(s); if (!M.paga(s)) return; SONIDO.toca('logro'); const l = M.cambios(s, a, M.foto(s)), y = panel.scrollTop; refresca(); animaHud(l); agenda(); panel.scrollTop = y; },
       plazo: () => { const a = M.foto(s); if (!M.pidePlazo(s)) return; SONIDO.toca('mensaje'); const l = M.cambios(s, a, M.foto(s)), y = panel.scrollTop; refresca(); animaHud(l); agenda(); panel.scrollTop = y; }
-    }); dibujaBarra(); if (ponVista('tab')) MAPA.encuadra(700);
+    }); dibujaBarra(); if (ponVista('tab')) MAPA.encuadra(700, true);
   }
   const botonCalles = () => `<button class="btn sec" data-a="calles">${VIDA.on ? 'Apagar' : 'Encender'} el movimiento en las calles</button><p class="chico gris">Apágalo si el mapa va lento en tu equipo.</p>`;
   const sinCaja = turno => { const f = M.alCerrar(s) - s.deuda, q = M.topeMora(s) - s.mora; return f < 0 ? `<p class="nota mal">${s.deuda ? `Si cierras ahora, sigues debiendo ${M.soles(s, -f)}${q === 1 ? ' y <b>quiebras: pierdes el cargo</b>' : ''}.` : `Te faltan ${M.soles(s, -f)} para pagar servicios y mantener tus obras este ${turno}. Quedará como deuda: no pagarás sueldos y tus obras se paralizan.`} Consigue dinero en Ingresos.</p>` : ''; };
   // Los pendientes sobre el mapa. En celular se ve uno a la vez; en computadora, todos en una columna: al tocar uno, el mapa va hacia él.
   function mira(i) {
-    const c = pendientes()[i]; if (!c || ocupado) return; sel = i; cerca = !!c.pos; hud(); pinta();
+    const c = pendientes()[i]; if (!c || ocupado) return; sel = i; cerca = !!c.pos; amplio = false; hud(); pinta();
     panel.querySelectorAll('.caso').forEach((x, k) => { x.classList.toggle('ya', k === i); if (k === i) x.scrollIntoView({ block: 'nearest', behavior: quieto() ? 'auto' : 'smooth' }); });
     if (c.pos) MAPA.vuela(c.pos); else MAPA.encuadra(900);
   }
-  function aleja() { cerca = false; hud(); }
   function mapaAgenda(L, turno, cerrando) {
     if (cerrando) L = L.filter(c => c.id !== 'vis');          // una visita no es una obligación
     sel = Math.max(0, Math.min(sel, L.length - 1)); const n = L.length, ej = M.ejecucion(s) < M.EJ_MIN, fin = `Terminar ${turno}`, acc = {
@@ -428,6 +440,8 @@
     const l = M.causas(s, o, D.z, D.dim, D.pol), v = M.pinta(l), bien = efs(M.resumen(s, o[3], D.dim)), mal = efs(M.resumen(s, o[4], D.dim));
     return `${l.length ? `<ul class="pide">${l.map(c => requisito(c)).join('')}</ul>` : ''}<p class="ef">${logros(v, bien, mal)}</p>`;
   }
+  // Lo que pasa en un lugar se decide mirando ese lugar; lo demás, con todo el mapa a la vista
+  const lugarDe = (D, t) => D.pos ? MAPA.vuela(D.pos) : MAPA.encuadra(t, true);
   function decidir(D, i = Math.max(0, D.op.findIndex(o => o[1] <= s.p))) {
     VIDA.abre(null); D.i = i; const tema = temaDe(D), puede = o => o[1] <= s.p;
     pon(`<div class="cabeza"><button class="atras" data-a="v" aria-label="Volver al mapa">${ico('atras')}</button><div><h2>${e(D.n)}</h2><p>${e(D.t)}${D.no ? ` <span class="gris">Si no lo atiendes: ${efs(M.resumen(s, D.no, D.dim))}</span>` : ''}</p></div></div>
@@ -438,7 +452,7 @@
       D.i = j; const o = D.op[j]; panel.querySelectorAll('.opc').forEach((b, k) => b.setAttribute('aria-pressed', k === j)); $('det').innerHTML = detalle(D, o);
       previo = { ...M.preve(s, o, D.z, D.dim, D.pol), tema, marcha: D.marcha, pos: D.pos, dim: D.dim, n: D.n }; hud(); pinta();
     }
-    pone(i); ponVista('decidir') || margen(); MAPA.elige(D.z && (D.pos || D.marca) ? D.z : ''); MAPA.encuadra(700);
+    pone(i); ponVista('decidir') || margen(); MAPA.elige(D.z && (D.pos || D.marca) ? D.z : ''); lugarDe(D, 700);
   }
   const linea = (n, t, bueno) => `<li><span>${e(n)}</span><b class="${bueno ? 'sube' : 'baja'}">${t}</b></li>`;
   function papel(D) {
@@ -449,7 +463,7 @@
       <p class="chico" id="ojo">${falta.length ? `<b class="baja">Te falta:</b> ${falta.map(c => pideTxt(c)).join('. ')}.` : v === 'duda' ? '<b>En duda:</b> esto es lo que logras si sale bien.' : v === 'suerte' ? '<b>Suerte:</b> esto es lo que logras si sale bien.' : ''}</p></div>
       <div class="hoja"><div class="firma">${FIRMA.svg()}<span class="pista">${FIRMA.propia ? 'Firma otra vez, o usa tu firma guardada' : 'Firma aquí con el dedo o el mouse'}</span><p>${e(s.nombre)}, ${e(M.genero(s, M.nivel(s).cargo)).replace(/ de.*/, '').toLowerCase()}</p></div>
       <div id="resultado" aria-live="polite"></div><div class="dos" id="botones"><button class="btn sec" data-a="v">Cambiar</button><button class="btn" data-a="firma">Firmar y sellar</button></div></div>`, { v: () => { F.para(); decidir(D, D.i); }, firma: () => firma(F.dibujo()) });
-    const caja = panel.querySelector('.firma'), F = FIRMA.abre(caja, d => { if (!ocupado) firma(d); }); ponVista('papel') || margen(); MAPA.encuadra(500);
+    const caja = panel.querySelector('.firma'), F = FIRMA.abre(caja, d => { if (!ocupado) firma(d); }); ponVista('papel') || margen(); lugarDe(D, 500);
     function firma(d) {
       if (ocupado || caja.classList.contains('firmada')) return; F.para(); const antes = M.foto(s), r = D.hace(D.i); if (!r) return; s.nres = [f.anio, nr]; guarda();
       ocupado = true; if (d) FIRMA.guarda(d); caja.classList.add('firmada'); $('botones').hidden = true;
@@ -728,7 +742,7 @@
       <div class="lista">${s.tray.map((t, i) => t.m ? `<button class="fila" data-a="ver" data-v="${i}"><span class="ico num" style="background:${MAPA.color(t.aprob)};color:${t.aprob > 42 && t.aprob < 72 ? 'var(--tinta)' : '#fff'}">${t.aprob}</span><span><b>${e(t.cargo)}</b><small>Ver el resumen de ${t.de} a ${t.a}</small></span></button>` : `<p class="nota">${e(t.cargo)}, ${t.de} a ${t.a}: ${t.aprob}% de aprobación.</p>`).join('')}</div>
       <div class="pie"><button class="btn" data-a="n">Jugar otra vez</button></div>`, {
       ver: i => RESUMEN.abre(s, s.tray[+i]),
-      n: async () => { try { localStorage.removeItem(CLAVE); } catch { } cuadro.dist = s.dist; s = null; ponVista(''); hud(); inicio(); margen(); fondo(); }
+      n: async () => { try { localStorage.removeItem(clave()); } catch { } cuadro.dist = s.dist; s = null; ponVista(''); hud(); inicio(); margen(); fondo(); }
     });
     RESUMEN.carrera(panel.querySelector('.tarjeta'), s, finTxt()).catch(x => console.warn(x));
     const resumen = () => { if (u && u.m && !u.visto) { u.visto = true; guarda(); RESUMEN.abre(s, u); } };
@@ -739,12 +753,12 @@
   }
 
   // ---------- arranque ----------
-  async function fondo() { try { MAPA.marca([]); MAPA.cuadras([]); const N = elegido(); await MAPA.abre(N); if (N !== elegido()) return; MAPA.vias([]); if (!s) MAPA.pinta(Object.fromEntries(N.zonas.map(z => [z.id, M.calidad({ ni: 0, dist: N.fuente }, { id: z.id, q: z.q })]))); } catch (x) { console.warn(x); } MAPA.encuadra(); }
+  async function fondo() { try { MAPA.marca([]); MAPA.cuadras([]); const N = elegido(); await MAPA.abre(N); if (N !== elegido()) return; MAPA.vias([]); if (!s) MAPA.pinta(Object.fromEntries(N.zonas.map(z => [z.id, M.calidad({ ni: 0, dist: N.fuente }, { id: z.id, q: z.q })]))); } catch (x) { console.warn(x); } MAPA.encuadra(undefined, true); }
   async function arranca(d) {
     if (typeof maplibregl === 'undefined') globalThis.maplibregl = {}; MAPA.init('mapa', zona);
     for (const n of C.NIVELES.slice(1)) { M.lugares[n.fuente] = {}; for (const z of n.zonas) M.lugares[n.fuente][z.id] = { sitio: z.s.map(x => [x[0], [x[1], x[2]]]) }; }
     if (d && d.s) { s = M.migra(d.s); entra(); } else { inicio(); margen(); fondo(); }
-    let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { margen(); MAPA.encuadra(0); }, 150); });
+    let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { margen(); MAPA.encuadra(0, !s || amplio); }, 150); });
   }
   const h = globalThis.claude && claude.hot; if (h && h.snapshot) h.snapshot(() => ({ s: s && s.fase !== 'promesa' ? s : null }));
   if (h && h.ready) h.ready(arranca); else arranca(h && h.data);

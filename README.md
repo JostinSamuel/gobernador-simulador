@@ -22,7 +22,7 @@ Para empezar buscas tu distrito por nombre, por sector o en el mapa de Lima. El 
 6. **Cierre del periodo.** Cada subida o bajada sale con sus causas y cuánto pesó cada una.
 7. **Concejo municipal y Congreso.** Las votaciones no tienen azar: ves quién vota a favor y en contra, y negocias con los opositores si te faltan votos. Si rompes un compromiso, pierdes apoyo.
 8. **Bandeja de mensajes.** Cuando termina una obra, los vecinos te invitan a inaugurarla. Vas al lugar, cortas la cinta y llueve pica pica. Sube tu aprobación en esa zona. Si te esperan dos o más obras, puedes inaugurarlas todas de una vez: suma lo mismo y al final ves un álbum con una foto de cada una.
-9. **Calles.** Hay autos, semáforos, vecinos y accidentes al azar. En la sección Lugares puedes visitar parques, mercados y playas. Ahí mismo se apaga el movimiento si el equipo va lento.
+9. **Calles.** Al gobernar ves la ciudad en 3D a pantalla completa: casas, parques, estadios, calles y lugares con su nombre, además de autos, semáforos, vecinos y accidentes al azar. Mientras mejor el puntaje de parques de una zona, más árboles tienen sus parques. En la sección Lugares puedes visitar parques, mercados y playas. Ahí mismo se apaga el movimiento si el equipo va lento.
 10. **Resumen.** Al terminar cada mandato ves tu popularidad, presupuesto, obras, aciertos y desaciertos, con una tarjeta para copiar como imagen. Con 45% de aprobación y buena reputación puedes postular al siguiente cargo.
 11. **Tu rival.** Un personaje inventado te critica al cerrar cada periodo, según lo que hiciste mal. Puedes responderle sin gastar agenda. Mientras más fuerte llega a la campaña, menos votos tienes.
 12. **Debate.** Antes de cada elección respondes cuatro ataques sobre tu propia gestión y haces una pregunta, con 20 segundos por respuesta. No hay azar: ganan las respuestas ciertas. También se puede jugar sin reloj.
@@ -42,6 +42,8 @@ Necesitas Node 18 o superior. No hay nada que instalar.
 
 Abre http://localhost:5173. Para usar otro puerto: `node servidor.js 8080`. El visor de mapas (MapLibre) viene en `externo/`; solo las letras se cargan de internet. Abrir `index.html` con doble clic no funciona: el navegador no deja leer los datos del mapa.
 
+En `localhost`, la pantalla de inicio tiene botones para probar directamente la presidencia o la alcaldía de Lima. No salen en la versión publicada y guardan su partida aparte.
+
 Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chrome o Edge, y darle permiso al micrófono. Chrome manda el audio a su propio servicio para convertirlo en texto. Sin eso, el botón hace lo mismo.
 
 ## Dónde está cada cosa
@@ -59,7 +61,8 @@ Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chr
 | `js/reclamos.js` | Los reclamos que crecen: cómo cambia un problema cuando ya es protesta y qué dice la portada. Cuándo vuelven se decide en `cierra`, en `js/motor.js`. |
 | `js/amano.js` | La pantalla de las obras que se trazan en el mapa, menos pavimentar, que está en `ui.js`. |
 | `js/mapa.js` | El dibujo del mapa. |
-| `js/vida.js` | Vehículos, semáforos, personas, árboles y accidentes en 3D sobre el mapa. |
+| `js/ciudad.js` | La ciudad en 3D: casas, techos, tanques, sombras y árboles. Baja de `datos/ciudad/` y dibuja solo lo que está cerca de lo que miras. Los nombres de calles y lugares están en `js/mapa.js` (`letras`). |
+| `js/vida.js` | Vehículos, semáforos, personas y accidentes en 3D sobre el mapa. |
 | `js/ceremonia.js` | La juramentación al asumir cada cargo y las inauguraciones. |
 | `js/crisis.js` | Los textos y números de las crisis. Cuándo salen se decide en `js/motor.js` (`abreCrisis`, `planeaCrisis`). |
 | `js/escenas.js` | Los dibujos animados de cada crisis. El movimiento está al final de `estilo.css`. |
@@ -95,7 +98,9 @@ Las reglas ya se calculan por mes. En `js/motor.js`, `MODOS.detallada` define tu
 
 ## Qué es real y qué no
 
-- Reales: calles, edificios, parques, playas y límites distritales y regionales. La altura de casi todos los edificios es estimada.
+- Reales: calles y sus nombres, forma y lugar de los edificios, parques, estadios, playas y límites distritales y regionales. La altura de casi todos los edificios, sus colores y los tanques son inventados.
+- En Lima y en el Perú ves de lejos la foto satelital y, al acercarte, la misma ciudad en 3D. En el resto del país hay casas y calles solo alrededor del centro de 14 ciudades.
+- Los nombres de colegios, clínicas, mercados y otros lugares vienen de los mapas abiertos y pueden estar desactualizados o mal ubicados.
 - Reales también: la ubicación de los semáforos. Sus tiempos, el tránsito, las personas y los árboles son simulados.
 - Reales también: el número de regidores de cada concejo (Resolución 0847-2025-JNE), que la lista ganadora recibe al menos la mitad más uno y que el alcalde solo vota para desempatar.
 - Reales: la revocatoria sigue la Ley 26300. Se pide una vez por mandato, con firmas del 25% de los electores. Los formatos de firmas se venden desde junio del segundo año y la consulta es en junio del tercero. Revoca más de la mitad de los votos válidos si vota al menos el 50%, y asume el primer regidor de la lista. La ley no exige probar un motivo: el 30% de ejecución es una regla del juego.
@@ -117,4 +122,4 @@ Las reglas ya se calculan por mes. En `js/motor.js`, `MODOS.detallada` define tu
 - Inventado: todo el lado oscuro. Sus personajes, partidos y casos no corresponden a nadie real, y los plazos de la Fiscalía son una regla del juego.
 - Inventado: la portada del día. No corresponde a ningún diario real.
 
-Datos de mapa: © colaboradores de OpenStreetMap y Overture Maps Foundation (ODbL). Relieve: Terrain Tiles en AWS.
+Datos de mapa: © colaboradores de OpenStreetMap y Overture Maps Foundation (ODbL). Relieve: Terrain Tiles en AWS. Foto satelital: contiene datos modificados de Copernicus Sentinel 2021-2026. Fotos del Perú y de las 14 ciudades: © ESA WorldCover 2021 (CC BY 4.0).

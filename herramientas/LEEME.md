@@ -17,3 +17,23 @@ Los 37 distritos de `js/distritos-lima.js` se hicieron por lote:
 Después de `armar.py` se corrigieron a mano algunos nombres de lugares y se agregó `giro` (ángulo de la cámara) y `zoom` en `meta`. Si vuelves a generar un distrito, revisa eso.
 
 Chorrillos se hizo antes, con `dl.py <tipo>`, `dl2.py` y `build.py`. Los mapas de Lima y del Perú, con `dl3.py`, `vec.py` y `limites.py`.
+
+## Foto satelital
+
+Los scripts de `satelite/` se corren en orden, dentro de esa carpeta (`pip install rasterio numpy scipy pillow`). El primero elige las tomas de Sentinel-2 con menos nubes, el segundo las combina para quitar las nubes, el tercero separa el mar y el cuarto recorta `datos/<id>-satelite.webp`, `datos/satelite-lima.webp` y `datos/satelite.json`. Son imágenes gratuitas que piden el crédito que aparece al pie del mapa: no lo quites. Los archivos `datos/<id>-relieve.webp` ya no se usan.
+
+## Ciudad en 3D
+
+`ciudad/` arma `datos/ciudad/`: 631 cuadros de 0.02 grados con edificios, calles, usos del suelo, lugares y árboles de los 42 distritos y sus bordes (unos 39 MB). Necesita `pip install pyarrow shapely numpy` y unos 8 GB de memoria.
+
+1. `python3 baja.py <tema> <tipo> "<columnas>" L/<tipo>.parquet -77.225 -12.545 -76.595 -11.555` baja de Overture Maps `building`, `segment`, `place`, `land_use` y `land`. Los comandos exactos están en `baja.sh`.
+2. `python3 celdas.py <carpeta del juego> cuadros` reparte todo en cuadros.
+3. `python3 cierra.py <carpeta del juego> cuadros` los comprime y los deja en `datos/ciudad/`.
+
+### Perú
+
+1. `python3 ciudades.py` baja a `C/` los datos de 14 ciudades y guarda sus límites en `cajas.json`.
+2. `python3 celdas.py <carpeta del juego> cuadros2 C "$(cat cajas.json)"` y luego `python3 cierra.py <carpeta del juego> cuadros2` los agregan a `datos/ciudad/`.
+3. `python3 fotos_peru.py <carpeta del juego>/datos` hace las fotos satelitales del Perú y de las ciudades, y las anota en `satelite.json` (necesita además `rasterio scipy pillow`).
+
+Para agregar una ciudad, ponla en la lista `C` de `ciudades.py` y en `CIU` de `fotos_peru.py`.

@@ -1,4 +1,4 @@
-// Vida en las calles: vehículos, semáforos, personas, árboles y accidentes dibujados en 3D sobre el mapa.
+// Vida en las calles: vehículos, semáforos, personas y accidentes dibujados en 3D sobre el mapa.
 // Es una sola capa de MapLibre con cajas instanciadas. Solo existe lo que cae dentro de lo que se está mirando, y lo que sale de vista se reutiliza.
 // Todo se calcula en metros desde el centro del distrito: x al este, y al norte.
 (function (g) {
@@ -6,7 +6,7 @@
   const az = (a = 1, b = 0) => b + Math.random() * (a - b), uno = l => l[Math.floor(Math.random() * l.length)], lim = (x, a, b) => Math.max(a, Math.min(b, x));
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
   const ROPA = ['#c8322a', '#0b7f95', '#ffc933', '#c2185b', '#3d5a80', '#ffffff', '#e06a10', '#5b8c5a', '#7a4fa3'].map(hex), PIEL = ['#8d5a3b', '#b07850', '#c99069', '#6f452c'].map(hex);
-  const AUTO = ['#ffffff', '#d9dde0', '#3b4a54', '#b3261e', '#27548a', '#8a8f94', '#ffc933'].map(hex), NEGRO = hex('#22313a'), VIDRIO = hex('#2d4854'), HOJA = ['#4f9a4a', '#66ad52', '#3f8650'].map(hex), TRONCO = hex('#7a5638'), GRIS = hex('#5c6b73');
+  const AUTO = ['#ffffff', '#d9dde0', '#3b4a54', '#b3261e', '#27548a', '#8a8f94', '#ffc933'].map(hex), NEGRO = hex('#22313a'), VIDRIO = hex('#2d4854'), GRIS = hex('#5c6b73');
   // Largo, ancho, alto en metros; `p` es cuánto aparece
   const TIPOS = {
     auto: { l: 4.3, w: 1.9, h: .85, v: 10, p: 50 }, combi: { l: 5.6, w: 2.1, h: 2.2, v: 9, p: 20 }, bus: { l: 11, w: 2.6, h: 3, v: 8, p: 9 }, moto: { l: 2.7, w: 1.4, h: 1.6, v: 7, p: 16 }, camion: { l: 7.5, w: 2.4, h: 2.6, v: 7, p: 5 }
@@ -135,13 +135,9 @@
       if (lejos(p.x, p.y)) llega(p);
     }
   }
-  // Lo que no se mueve: árboles según el puntaje de parques, basura según el de limpieza, puestos de venta en el lugar elegido
+  // Lo que no se mueve (los árboles están en ciudad.js): basura según el de limpieza, puestos de venta en el lugar elegido
   function planta() {
-    fijos = []; if (V.z < 14.2) return; let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; const tope = movil() ? 110 : 260;
-    for (const [, p] of V.p) {
-      s = Math.abs(Math.round(p.ar * 31 + p.b[0] * 7)) % 2147483646 + 1; const cal = nota(zonaDe((p.b[0] + p.b[2]) / 2, (p.b[1] + p.b[3]) / 2), 3), n = Math.min(26, p.ar / 95) * (.25 + cal / 80);
-      for (let i = 0; i < n && fijos.length < tope; i++) { const x = p.b[0] + (p.b[2] - p.b[0]) * r(), y = p.b[1] + (p.b[3] - p.b[1]) * r(), e = .8 + r() * .6, c = Math.floor(r() * 3); if (dentro(p.a, x, y) && !lejos(x, y, 1.1)) fijos.push({ t: 'arbol', x, y, e, c }); }
-    }
+    fijos = []; if (V.z < 14.2) return; 
     let b = 0; for (let i = 0; i < 70 && V.l.length && b < 26; i++) { const l = saca(V.l, V.w), q = punto(l, az(l.t)); if (lejos(q[0], q[1], 1)) continue; if (Math.random() * 50 > nota(zonaDe(q[0], q[1]), 1)) { const d = ANCHO[l.k] + .4; fijos.push({ t: 'basura', x: q[0] - Math.sin(q[2]) * d, y: q[1] + Math.cos(q[2]) * d, e: az(1.2, .7) }); b++; } }
     if (escena) for (const c of escena.puestos) fijos.push(c);
   }
@@ -164,7 +160,7 @@
   }
   const VERDE = [.1, .85, .35], AMBAR = [1, .75, .1], ROJO = [.95, .15, .1];
   function arma() {
-    n = 0; const cerca = V.z > 14.2, ea = Math.max(1.25, Math.min(18, 8 * V.mpp / 4.4)), ep = lim(11 * V.mpp / 1.75, 1.9, 6);
+    n = 0; const cerca = V.z > 14.2, ea = Math.max(1.05, Math.min(18, 4.5 * V.mpp / 4.4)), ep = lim(4 * V.mpp / 1.75, 1.15, 3);
     for (const a of autos) if (a.x != null) auto(a.x, a.y, a.h, a.t, a.col, ea * a.f);
     if (V.z > 13.6) for (const q of D.luces) if (!lejos(q.x, q.y, 1.1)) {
       const e = lim(9 * V.mpp / 5, 1, 4), k = luz(q), c = Math.cos(q.an), s = Math.sin(q.an), x = q.x - s * (cerca ? 4.5 : 0), y = q.y + c * (cerca ? 4.5 : 0);
@@ -173,8 +169,7 @@
     }
     if (cerca) {
       for (const f of fijos) {
-        if (f.t === 'arbol') { const e = f.e * 1.9; caja(f.x, f.y, 0, .4 * e, .4 * e, 2 * e, 1, 0, TRONCO); caja(f.x, f.y, 1.7 * e, 2.6 * e, 2.6 * e, 1.7 * e, .8, .6, HOJA[f.c]); caja(f.x, f.y, 3.3 * e, 1.7 * e, 1.7 * e, 1 * e, .6, .8, HOJA[f.c], 1.12); }
-        else if (f.t === 'basura') { const e = f.e * 1.3; caja(f.x, f.y, 0, 1.3 * e, 1 * e, .7 * e, .8, .6, NEGRO); caja(f.x + .7 * e, f.y + .5 * e, 0, .8 * e, .8 * e, .5 * e, .6, .8, NEGRO, 1.6); caja(f.x - .3 * e, f.y + .2 * e, .6 * e, .7 * e, .6 * e, .45 * e, 1, 0, GRIS); }
+        if (f.t === 'basura') { const e = f.e * 1.3; caja(f.x, f.y, 0, 1.3 * e, 1 * e, .7 * e, .8, .6, NEGRO); caja(f.x + .7 * e, f.y + .5 * e, 0, .8 * e, .8 * e, .5 * e, .6, .8, NEGRO, 1.6); caja(f.x - .3 * e, f.y + .2 * e, .6 * e, .7 * e, .6 * e, .45 * e, 1, 0, GRIS); }
         else if (f.t === 'puesto') { const c = Math.cos(f.h), s = Math.sin(f.h); caja(f.x, f.y, 0, 2.6, 1.5, 1.3, c, s, hex('#f2e3bf')); caja(f.x, f.y, 1.3, .15, .15, 1.9, c, s, GRIS); caja(f.x, f.y, 3, 3.4, 3, .3, c, s, f.col); caja(f.x, f.y, 3.3, 1.6, 1.4, .3, c, s, f.col, 1.1); }
       }
       for (const p of gente) if (p.x != null) persona(p, ep);
@@ -220,7 +215,7 @@
     const cerca = V.z > 14.2, m = movil(), na = Math.round((m ? 90 : 210) * carga * (cerca ? lim(V.R / 700, .3, 1) : 1)), np = cerca ? Math.round((m ? 80 : 190) * carga * (escena ? .35 + escena.animo * .9 : .7)) : 0;
     const ajusta = (l, k, crea) => { while (l.length > k) l.pop(); for (let i = l.length; i < k; i++) { const x = crea(); if (!x) break; l.push(x); } };
     if (V.l.length) { ajusta(autos, na, nace); ajusta(gente, np, llega); }
-    const esc = Math.max(1.25, Math.min(18, 8 * V.mpp / 4.4)); mueveAutos(dt, esc); mueveGente(dt); if (choque) for (const p of choque.gente) p.f = 1; arma();
+    const esc = Math.max(1.05, Math.min(18, 4.5 * V.mpp / 4.4)); mueveAutos(dt, esc); mueveGente(dt); if (choque) for (const p of choque.gente) p.f = 1; arma();
   }
   // Pide cuadros a un ritmo fijo. Si el equipo no llega, baja el ritmo y después la cantidad.
   function late() {
@@ -254,7 +249,7 @@
     escena = { pos: new maplibregl.LngLat(...o.pos), x, y, parque, vias, puestos, animo: o.animo }; V = null; gente = []; toque = 0; map.triggerRepaint(); late();
   }
   g.VIDA = {
-    inicia, para, abre, accidente, estado: z => { estado = z; if (V && listo) planta(); }, get on() { return on; },
+    inicia, para, abre, accidente, estado: z => { estado = z; CIUDAD.parques(z); if (V && listo) planta(); }, get on() { return on; },
     activa(x) { on = x; try { localStorage.setItem('gobernanza-calles', x ? 'si' : 'no'); } catch { } if (map) map.triggerRepaint(); late(); },
     prueba(f, c) { fps = f; carga = c; lentos = -1e9; },      // fija el ritmo en las pruebas, sin ajuste automático
     get info() { return { autos: autos.length, gente: gente.length, cajas: n, fps, carga, lentos, V: V && { R: V.R, z: V.z, l: V.l.length }, luces: D && D.luces.length }; }
