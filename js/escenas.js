@@ -98,5 +98,5 @@
   const dibuja = (id, quien, titulo) => `<svg class="escena-k" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${titulo}">${ESCENA[id](quien || traje(0))}</svg>`;
   // Tres vecinos con cartel, para poner junto a un problema en el mapa
   const grupo = () => `<svg class="grupo escena-k" viewBox="0 0 150 150" aria-hidden="true">${mueve('k-brinca', -.1, gente(30, 146, 1))}${mueve('k-brinca', -.3, gente(120, 146, 2))}${mueve('k-brinca', 0, linea('M75 120V30', '#7a4f2c', 6) + caja(28, 2, 94, 38, '#fff', 5, 'stroke="#a8251e" stroke-width="4"') + txt(75, 31, '¡YA!', 28, '#a8251e') + gente(75, 148, 4, { pose: 'arriba', k: .95 }))}</svg>`;
-  g.ESCENAS = { grupo, dibuja, ids: Object.keys(ESCENA) };
+  g.ESCENAS = { piezas: { P, gente, casa, caja, bola, linea, masa, txt, mueve, en, van, fondo }, grupo, dibuja, ids: Object.keys(ESCENA) };
 })(globalThis);

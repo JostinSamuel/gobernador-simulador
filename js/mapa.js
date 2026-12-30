@@ -140,7 +140,29 @@
     rotulos[id] = { el, m: new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(pos).addTo(map) };
   }
   const CAJA = { lima: [[-77.16, -12.44], [-76.7, -11.72]], pais: [[-81.3, -18.3], [-68.8, -.1]] };
-  function encuadra(t = 1400) { if (modo || !vivo || !nivel || nivel === 'distrito' && !datos) return; const D = nivel === 'distrito', m = innerWidth <= 860, v = { pitch: D ? (m ? 40 : 50) : nivel === 'pais' ? 0 : 25, bearing: D ? (datos.meta.giro || [-24, -50])[m ? 1 : 0] : 0 }, c = map.cameraForBounds(D ? datos.meta.caja : CAJA[nivel], { padding: pad, bearing: v.bearing }); if (c) map.easeTo({ ...c, ...v, padding: { top: 0, left: 0, right: 0, bottom: 0 }, zoom: c.zoom + (D ? datos.meta.zoom ?? .25 : 0), duration: quieto() ? 0 : t }); }
+  // En computadora el distrito se encuadra por los lugares donde vive la gente, sin contar los más apartados de cada zona, para que el mar y los cerros no achiquen el mapa.
+  let poblado = [null, null];
+  function habitado() {
+    if (poblado[0] === datos) return poblado[1]; const l = [], mitad = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
+    for (const f of datos.zonas) {
+      const id = f.properties.id, p = Object.values(datos.sitios[id] || {}).flat().map(x => x[1]); if (id === 'morro') continue; l.push(f.properties.c); if (!p.length) continue;
+      const x = mitad(p.map(q => q[0])), y = mitad(p.map(q => q[1])), d = q => Math.hypot(q[0] - x, q[1] - y); l.push(...p.sort((a, b) => d(a) - d(b)).slice(0, Math.ceil(p.length * .9)));
+    }
+    poblado = [datos, l]; return l;
+  }
+  // Busca centro y zoom para que los puntos llenen el espacio libre, contando la inclinación de la cámara
+  function ajusta(ps, pitch, bearing) {
+    const c = map.getContainer(), W = c.clientWidth, H = c.clientHeight, w = Math.max(80, W - pad.left - pad.right), h = Math.max(80, H - pad.top - pad.bottom), D = 1.5 * H, sp = Math.sin(pitch * Math.PI / 180), cp = Math.cos(pitch * Math.PI / 180), sb = Math.sin(bearing * Math.PI / 180), cb = Math.cos(bearing * Math.PI / 180);
+    const q = ps.map(p => maplibregl.MercatorCoordinate.fromLngLat(p)).map(m => { const y = -m.y; return [m.x * cb - y * sb, m.x * sb + y * cb]; }), med = i => { const a = q.map(p => p[i]); return (Math.min(...a) + Math.max(...a)) / 2; };
+    let x = med(0), y = med(1), z = 12;
+    for (let n = 0; n < 60; n++) {
+      const k = 512 * 2 ** z; let a = 1e9, b = -1e9, u = 1e9, v = -1e9;
+      for (const p of q) { const f = (p[1] - y) * k, e = D / Math.max(D * .25, D + f * sp), X = (p[0] - x) * k * e, Y = f * cp * e; a = Math.min(a, X); b = Math.max(b, X); u = Math.min(u, Y); v = Math.max(v, Y); }
+      x += ((a + b) / 2 - (pad.left - pad.right) / 2) / k * .7; y += ((u + v) / 2 - (pad.bottom - pad.top) / 2) / k / cp * .7; z = Math.max(9, Math.min(15, z + Math.log2(Math.min(w / (b - a || 1), h / (v - u || 1))) * .6));
+    }
+    return { center: new maplibregl.MercatorCoordinate(x * cb + y * sb, -(y * cb - x * sb)).toLngLat(), zoom: z };
+  }
+  function encuadra(t = 1400) { if (modo || !vivo || !nivel || nivel === 'distrito' && !datos) return; const D = nivel === 'distrito', m = innerWidth <= 860, v = { pitch: D ? (m ? 40 : 50) : nivel === 'pais' ? 0 : 25, bearing: D ? (datos.meta.giro || [-24, -50])[m ? 1 : 0] : 0 }, propio = D && !m, c = propio ? ajusta(habitado(), v.pitch, v.bearing) : map.cameraForBounds(D ? datos.meta.caja : CAJA[nivel], { padding: pad, bearing: v.bearing }); if (c) map.easeTo({ ...c, ...v, padding: { top: 0, left: 0, right: 0, bottom: 0 }, zoom: c.zoom + (D && !propio ? datos.meta.zoom ?? .25 : 0), duration: quieto() ? 0 : t }); }
   async function abre(N) { if (!vivo || cual === N.fuente) return; const antes = [nivel, cual]; cual = N.fuente; ultimo = null;
     try { nivel = N.id; await (N.id === 'distrito' ? distrito(N) : grande(N)); } catch (e) { if (cual === N.fuente) [nivel, cual] = antes; throw e; }
     if (cual !== N.fuente) return; encuadra(0); if (ultimo) pinta(ultimo); }

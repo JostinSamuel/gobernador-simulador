@@ -9,7 +9,7 @@ Juego de carrera política sobre el mapa real del Perú. Eliges cualquiera de lo
 Para empezar buscas tu distrito por nombre, por sector o en el mapa de Lima. El Cercado de Lima no se elige porque lo gobierna el alcalde de Lima Metropolitana, que es el siguiente cargo del juego.
 
 1. **Campaña y juramentación.** Haces una promesa, eliges alcalde o alcaldesa y juras, con tu voz o con un botón. Como alcalde recibes la medalla; en la presidencia, la banda. La ceremonia se repite en cada cargo nuevo.
-2. **Agenda.** Cada semestre hay una decisión obligatoria y varios problemas en el mapa. Los pendientes salen sobre el mapa, uno por uno en el celular y en fila en la computadora. Al elegir una opción, el mapa y las cifras de arriba muestran cómo quedaría todo. Nada se ejecuta hasta que firmas la resolución, con tu trazo o con el botón, y el sello te dice cómo salió. Antes de elegir ves el costo, qué pide cada opción, si lo tienes y qué va a cambiar. Las decisiones no se sortean: si algo sale mal, el juego dice por qué. La suerte queda solo para lo que nadie controla, como las lluvias o los accidentes. En Lima y la presidencia cada turno dura un año.
+2. **Agenda.** Cada semestre hay una decisión obligatoria y varios problemas en el mapa. Los pendientes salen sobre el mapa, uno por uno en el celular y en una columna junto al mapa en la computadora, donde al tocar uno el mapa va hacia él. Al elegir una opción, el mapa y las cifras de arriba muestran cómo quedaría todo. Nada se ejecuta hasta que firmas la resolución, con tu trazo o con el botón, y el sello te dice cómo salió. Antes de elegir ves el costo, qué pide cada opción, si lo tienes y qué va a cambiar. Las decisiones no se sortean: si algo sale mal, el juego dice por qué. La suerte queda solo para lo que nadie controla, como las lluvias o los accidentes. En Lima y la presidencia cada turno dura un año.
 3. **Obras.** Inicias hasta 3 por semestre, o 6 por año en los cargos superiores. No gastan agenda. Las obras grandes van a votación. La sección Obras muestra el avance de cada una en porcentaje.
    **Pavimentar calles** se hace a mano: eliges las cuadras en el mapa, tocándolas, arrastrando o con el tramo sugerido. Ves el costo, los vecinos beneficiados y quién va a reclamar antes de decidir. Rinden más las cuadras seguidas, con más casas y cerca de colegios, mercados o postas. El asfalto avanza cuadra por cuadra.
    **Postes de luz** también se colocan a mano: ves de noche qué calles están a oscuras y en qué esquinas asaltan, y tocas dónde poner cada grupo de postes. Alumbran un círculo; si los círculos se enciman, desperdicias dinero. Suben la seguridad.
@@ -69,6 +69,7 @@ Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chr
 | `js/ingresos.js` | De dónde sale el dinero en cada cargo, las gestiones para conseguir más y sus montos. |
 | `js/quiebra.js` | Cuánto cuesta mantener cada obra y qué pasa en cada cierre con deuda. Las reglas están en `js/motor.js` (`cuentas`, `alcance`, `fijo`). |
 | `js/debate.js` | El debate animado. Sus preguntas se arman en `js/motor.js` (`armaDebate`). |
+| `js/respuestas.js` | La animación de cada respuesta al rival: los dibujos del debate, qué frase usa cada uno (`FRASES`) y las tres escenas de las críticas (cifras, zona y radio). |
 | `js/sonido.js` | Los sonidos y el botón para apagarlos. Se generan con código, sin archivos de audio. |
 | `js/resumen.js` | El resumen de cada mandato y las tarjetas para copiar como imagen. |
 | `js/fotos.js` | Las fotos de cada obra inaugurada y el álbum que las muestra. |
@@ -81,6 +82,7 @@ Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chr
 | `datos/` | Mapas ya procesados. |
 | `herramientas/` | Scripts de Python que generaron `datos/` desde Overture Maps. |
 | `pruebas/simular.js` | Juega miles de partidas para medir la dificultad: `npm run simular`, o `node pruebas/simular.js comas` para un solo distrito. |
+| `pruebas/respuestas.js` | Comprueba que cada respuesta del debate tenga su animación: `node pruebas/respuestas.js`. Córrela si cambias un texto de `armaDebate`. |
 | `pruebas/deudas.js` | Comprueba las reglas de deudas y quiebra: `node pruebas/deudas.js`. |
 
 ## Gestión detallada (pendiente)

@@ -8,15 +8,21 @@
   const SALA = [['#1b5c69', '#247384', '#a92b25'], ['#5a2f6b', '#6d3d80', '#a92b25'], ['#6b3f26', '#7f4e31', '#8f1f24']];
 
   const TORSO = 'M-64 306Q-62 276-26 266L26 266Q62 276 64 306L70 560L-70 560Z';
-  // Persona de frente, con el cuello en x = 0. brazo: 'jura' (mano derecha en alto), 'entrega' (hacia la derecha) o 'abajo'
+  // Persona de frente, con el cuello en x = 0. brazo: 'jura' (mano derecha en alto), 'entrega' (hacia la derecha), 'abajo' y los gestos del debate: 'pecho', 'dedo', 'hombros' y 'alto'
   function persona({ mujer, piel, pelo, traje, brazo = 'abajo', banda = '', extra = '' }) {
     const br = (d, c = '') => `<path class="${c}" d="${d}" fill="none" stroke="${traje}" stroke-width="29" stroke-linecap="round" stroke-linejoin="round"/>`, mano = (x, y) => `<circle cx="${x}" cy="${y}" r="13.500" fill="${piel}"/>`;
     const largo = mujer ? `<path d="M-41 206Q-46 156 0 154Q46 156 41 206Q42 250 50 276Q28 290 0 288Q-28 290-50 276Q-42 250-41 206Z" fill="${pelo}"/>` : '';
     const corte = mujer ? `<path d="M-37 212Q-40 160 0 158Q40 160 37 212Q32 186 6 178Q-20 184-37 212Z" fill="${pelo}"/>` : `<path d="M-38 208Q-44 158-2 156Q44 154 38 208Q35 190 28 183Q4 190-24 180Q-35 188-38 208Z" fill="${pelo}"/>`;
     const izq = 'M52 302Q72 370 66 452', der = 'M-52 302Q-72 370-66 452';
+    const dedos = { // lo que va delante del cuerpo
+      pecho: () => `${br(der)}${mano(-66, 466)}<g class="toca">${br('M52 304Q92 362 50 372L14 350')}${mano(4, 344)}</g>`,
+      dedo: () => `${br(der)}${mano(-66, 466)}<g class="menea">${br('M52 304Q96 344 94 306L88 268')}${mano(87, 246)}<path d="M87 240v-26" stroke="${piel}" stroke-width="8" stroke-linecap="round"/></g>`,
+      hombros: () => `<g class="encoge">${br('M-52 304Q-78 366 -104 326')}${mano(-114, 312)}${br('M52 304Q78 366 104 326')}${mano(114, 312)}</g>`,
+      alto: () => `<g class="celebra">${br('M-52 304Q-92 296 -88 240')}${mano(-88, 220)}${br('M52 304Q92 296 88 240')}${mano(88, 220)}</g>`
+    };
     return `${largo}<path d="M-13 236h26v36h-26z" fill="${piel}"/><path d="${TORSO}" fill="${traje}"/><path d="M-68 492Q0 506 68 492L70 560L-70 560Z" fill="#00000055"/><path d="M0 350V498" stroke="#00000033" stroke-width="3"/><circle cx="8" cy="388" r="4" fill="#00000055"/><circle cx="8" cy="426" r="4" fill="#00000055"/><path d="M-20 264L0 336L20 264L0 274Z" fill="#fff"/>${mujer ? `<path d="M-13 262Q0 290 13 262" fill="none" stroke="#e8b93c" stroke-width="3"/>` : '<path d="M-6 276h12l5 40-11 16-11-16z" fill="#b92c25"/>'}
       <path d="M-24 264L0 340L-14 350L-40 286ZM24 264L0 340L14 350L40 286Z" fill="#00000026"/>${banda}
-      ${brazo === 'jura' ? `${br(izq)}${mano(66, 466)}<g class="sube-mano">${br('M-52 304Q-84 348-88 338L-80 266')}${mano(-79, 240)}<path d="M-87 236v-17M-79 233v-20M-71 236v-17" stroke="${piel}" stroke-width="6.500" stroke-linecap="round"/></g>` : brazo === 'entrega' ? `${br(der)}${mano(-66, 466)}<g class="da">${br('M52 304Q74 350 112 336')}${mano(126, 332)}</g>` : `${br(der)}${br(izq)}${mano(-66, 466)}${mano(66, 466)}`}${extra}
+      ${dedos[brazo] ? dedos[brazo]() : brazo === 'jura' ? `${br(izq)}${mano(66, 466)}<g class="sube-mano">${br('M-52 304Q-84 348-88 338L-80 266')}${mano(-79, 240)}<path d="M-87 236v-17M-79 233v-20M-71 236v-17" stroke="${piel}" stroke-width="6.500" stroke-linecap="round"/></g>` : brazo === 'entrega' ? `${br(der)}${mano(-66, 466)}<g class="da">${br('M52 304Q74 350 112 336')}${mano(126, 332)}</g>` : `${br(der)}${br(izq)}${mano(-66, 466)}${mano(66, 466)}`}${extra}
       <ellipse cx="-37" cy="214" rx="7" ry="10" fill="${piel}"/><ellipse cx="37" cy="214" rx="7" ry="10" fill="${piel}"/><path d="M-36 200Q-36 166 0 166Q36 166 36 200Q38 250 0 256Q-38 250-36 200Z" fill="${piel}"/>${corte}
       <g fill="#2b1a14"><circle cx="-14" cy="211" r="4"/><circle cx="14" cy="211" r="4"/></g><path d="M-21 200q7-5 13-1M21 200q-7-5-13-1" stroke="${pelo}" stroke-width="3.500" fill="none" stroke-linecap="round"/><path d="M-12 231Q0 243 12 231" stroke="#7a2e22" stroke-width="3.500" fill="none" stroke-linecap="round"/><circle cx="-23" cy="226" r="6" fill="#e0604a" opacity=".28"/><circle cx="23" cy="226" r="6" fill="#e0604a" opacity=".28"/>`;
   }
@@ -91,10 +97,11 @@
       hayVoz.then(v => { if (!v || !mic.isConnected) return; mic.hidden = false; q('small').hidden = false; boton.classList.add('sec'); boton.textContent = 'Jurar con el botón'; mic.focus(); });
     };
     const pone = () => {
+      const desde = performance.now(); // el botón sale donde estaba el de jurar: un doble clic no debe saltarse la ceremonia
       SONIDO.toca('fiesta');
       const pleg = pais ? `<g class="doblada"><path d="M98 322h56v30h-56z" fill="${colores[0]}"/><path d="M98 332h56v10h-56z" fill="${colores[1]}"/></g>` : `<g class="doblada"><path d="M112 334L126 388L140 334" fill="none" stroke="${colores[0]}" stroke-width="12" stroke-linejoin="round"/>${disco(126, 402)}</g>`;
       pon(`<div class="escena pone">${sala(s, `<g transform="translate(268 0)"><g class="entra">${persona({ ...quien, brazo: 'entrega', extra: pleg })}</g></g><g transform="translate(452 0)">${jugador(s.gen, { banda: insignia(s) })}</g>`)}<div class="confeti" aria-hidden="true">${confeti()}</div></div>
-        <div class="cedula"><h2>${e(s.nombre)}, ${e(cargo())}</h2><p>${pais ? 'Recibes la banda presidencial. El país te mira.' : 'Recibes la medalla de tu comuna. Los vecinos ya hacen cola en tu puerta.'}</p><button class="btn espera" type="button" data-j="ya">Empezar mi mandato</button></div>`, { ya: fin });
+        <div class="cedula"><h2>${e(s.nombre)}, ${e(cargo())}</h2><p>${pais ? 'Recibes la banda presidencial. El país te mira.' : 'Recibes la medalla de tu comuna. Los vecinos ya hacen cola en tu puerta.'}</p><button class="btn" type="button" data-j="ya">Empezar mi mandato</button></div>`, { ya: () => { if (performance.now() - desde > 600) fin(); } });
       reloj = setTimeout(() => { const b = el.querySelector('.btn'); if (b) b.focus(); }, quieto() ? 0 : 3100);
     };
     s.gen ? jura() : elige();
