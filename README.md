@@ -30,9 +30,12 @@ Para empezar buscas tu distrito por nombre, por sector o en el mapa de Lima. El 
 14. **Deudas y quiebra.** Cada obra terminada cuesta todos los periodos: luz, agua, limpieza y personal. Esa cuenta llega al cerrar, y antes de empezar una obra ves cuánto será. Si no te alcanza, lo que falta queda como deuda, con intereses: no pagas sueldos, tus obras se paralizan y no puedes empezar otras. Tres cierres seguidos con deuda en el distrito, o dos en Lima y la presidencia, terminan en quiebra y dejas el cargo. Sales pagando en Ingresos, bajando el gasto en servicios o consiguiendo dinero. Una vez por mandato puedes pedir más tiempo. El juego te avisa para cuántos periodos alcanza el dinero si sigues gastando igual.
 15. **Crisis.** Después del primer año, una o dos veces por mandato (hasta tres si gobiernas mal), salta una ventana de último minuto con una escena animada: audio filtrado, allanamiento, reportaje, extorsión, desalojo, desastre, un aliado que se voltea y, en la presidencia, paro, renuncia del gabinete o pedido de vacancia. La noticia ya cuesta algo al aparecer y tienes 15 segundos para decidir (20 en los desastres); si no respondes, pasa lo peor. No hay sorteo en el resultado: ves de qué depende cada opción, pero no si te alcanza. Lo que tapas vuelve en la campaña. El allanamiento llega solo con riesgo legal crítico. También se puede jugar sin reloj.
 16. **Bajo la mesa.** El lado oscuro es opcional. Puedes cobrar el diezmo de una obra (10% o 20%, y la obra sale peor), comprar votos en el concejo, pasar sobres cuando una obra va a votación, presionar a un juez y pagar víveres en campaña. A veces alguien te busca para ofrecértelo: puedes aceptar, irte o denunciarlo. Lo que cobras es dinero escondido y no paga obras ni deudas. Cada trampa deja a una persona que lo sabe. Algunas callan siempre y otras se cansan: un periodo antes de hablar se ponen nerviosas y puedes pagarles, cada vez más caro. Lo que declaran suma pruebas: con 30 se abre un caso y con 60 la Fiscalía pide tu prisión, con un periodo para reaccionar. Puedes presionar al juez, confesar o esperar. Las pruebas se enfrían de a pocos si nadie más habla. Al dejar el cargo, los que sabían pueden hablar y llevarte preso después.
-17. **Sonidos.** Notas cortas y suaves avisan logros, pérdidas, votaciones, inauguraciones, accidentes y elecciones. El botón del parlante los apaga, y el juego recuerda tu elección.
+17. **Puntaje.** Al dejar cada cargo recibes hasta 1000 puntos: aprobación, obras, promesa, problemas resueltos (o metas del plan en la Gestión detallada) y cuentas sin deudas. Restan las deudas, las trampas, un caso abierto en la Fiscalía y dejar el cargo antes de tiempo. En el resumen ves de dónde sale cada punto.
+18. **Logros.** Son 26 y se ganan jugando. Al ganar uno sale un aviso, y en Logros y puntajes ves los que tienes, los que faltan y tu mejor puntaje en cada cargo. Cada logro da una imagen para compartir. Las partidas de prueba no cuentan.
+19. **Ranking.** Hay una tabla por distrito, una de Lima y una de presidentes, separadas por modo de juego. Eliges un apodo y entran tus mejores puntajes; después, tus récords se envían solos. El servidor vuelve a calcular cada puntaje y rechaza lo que las reglas no permiten. Eso dificulta las trampas, pero no las impide del todo.
+20. **Sonidos.** Notas cortas y suaves avisan logros, pérdidas, votaciones, inauguraciones, accidentes y elecciones. El botón del parlante los apaga, y el juego recuerda tu elección.
 
-La partida se guarda sola en el navegador. No hay servidor ni base de datos.
+La partida, los logros y los puntajes se guardan solos en el navegador. Lo único que sale de ahí es lo que mandas al ranking con tu apodo.
 
 ## Levantarlo
 
@@ -85,6 +88,12 @@ Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chr
 | `js/respuestas.js` | La animación de cada respuesta al rival: los dibujos del debate, qué frase usa cada uno (`FRASES`) y las tres escenas de las críticas (cifras, zona y radio). |
 | `js/sonido.js` | Los sonidos y el botón para apagarlos. Se generan con código, sin archivos de audio. |
 | `js/resumen.js` | El resumen de cada mandato y las tarjetas para copiar como imagen. |
+| `js/logros.js` | Los números del puntaje y la lista de logros con lo que pide cada uno. Si cambias los números del puntaje, sube `VERSION`. `ficha` arma los datos de un mandato, listos para un ranking en internet. |
+| `js/logros-ui.js` | El aviso, la pantalla de logros y puntajes, y la imagen de cada logro. |
+| `js/ranking-ui.js` | La pantalla del ranking, el apodo y el envío. |
+| `api/ranking.js` | El servicio del ranking. Vercel lo publica en `/api/ranking`. |
+| `ranking/revisa.js` | Lo que se revisa de cada mandato y de cada apodo antes de aceptarlo. |
+| `ranking/falso.js` | La base de mentira que usa `npm start`. |
 | `js/fotos.js` | Las fotos de cada obra inaugurada y el álbum que las muestra. |
 | `js/firma.js` | La firma que dibujas en cada resolución. Se guarda solo en tu navegador. |
 | `js/ui.js` | Las pantallas. |
@@ -96,9 +105,19 @@ Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chr
 | `herramientas/` | Scripts de Python que generaron `datos/` desde Overture Maps. |
 | `pruebas/detalle.js` | Juega mandatos de la Gestión detallada: `node pruebas/detalle.js comas 100`. |
 | `pruebas/simular.js` | Juega miles de partidas para medir la dificultad: `npm run simular`, o `node pruebas/simular.js comas` para un solo distrito. |
+| `pruebas/logros.js` | Comprueba el puntaje y los logros, y mide qué tan difícil es cada uno: `node pruebas/logros.js comas 40`, o `reglas` para solo comprobar. |
+| `pruebas/ranking.js` | Comprueba el ranking con partidas jugadas y con trampas: `node pruebas/ranking.js`. |
 | `pruebas/respuestas.js` | Comprueba que cada respuesta del debate tenga su animación: `node pruebas/respuestas.js`. Córrela si cambias un texto de `armaDebate`. |
 | `pruebas/oscuro.js` | Comprueba las reglas del lado oscuro: `node pruebas/oscuro.js`. |
 | `pruebas/deudas.js` | Comprueba las reglas de deudas y quiebra: `node pruebas/deudas.js`. |
+
+## El ranking en Vercel
+
+Usa una base Upstash Redis conectada al proyecto desde el panel de Vercel, que pone sola las claves `KV_REST_API_URL` y `KV_REST_API_TOKEN`. No las escribas en el código. Después de conectar la base hay que volver a publicar. En tu computadora, `npm start` usa una base de mentira que se borra al apagarlo.
+
+Para borrar a alguien, en el explorador de datos de Upstash busca su código en `gp:nombres` (al lado de su apodo) y quítalo de la tabla, por ejemplo `gp:v1:rapida:distrito:comas`. De cada jugador se guarda el apodo, un código, el puntaje, la aprobación, las obras y la fecha.
+
+Si agregas distritos o cambias zonas, turnos o topes de obras, corre `node pruebas/ranking.js`: si rechaza partidas reales, ajusta `ranking/revisa.js`.
 
 ## Gestión detallada
 

@@ -840,7 +840,7 @@
     else if (s.r >= FISCAL - 15) n.push({ m: 1, t: `La Fiscalía mira tus contratos. Si tu riesgo legal llega a ${FISCAL}, abre una investigación.` });
     // Vacancia en dos pasos: primero se presenta la moción y recién en el cierre siguiente se vota
     if (s.con < vaca(s) && s.mocion) return fin(s, 'vacancia', n);
-    if (s.mocion && s.con >= vaca(s)) n.push({ m: 0, t: 'La moción de vacancia no juntó los votos.' });
+    if (s.mocion && s.con >= vaca(s)) { s.m.salvo = 1; n.push({ m: 0, t: 'La moción de vacancia no juntó los votos.' }); }
     s.jaque = false; s.mocion = s.con < VACA; if (s.mocion) { n.push({ m: 1, t: `Presentaron una moción de vacancia. Si tu apoyo sigue debajo de ${VACA}% al cerrar el próximo periodo, dejas el cargo.` }); }
     else if (s.con < VACA + 8) n.push({ m: 1, t: `${N.consejo}: ya hablan de sacarte del cargo.` });
     const consulta = avanzaRevocatoria(s, n, ej, antes); if (consulta && consulta.fuera) { n.forEach(x => x.t = art(x.t)); return { ...fin(s, 'revocatoria', n), consulta }; }
@@ -859,7 +859,7 @@
   function registra(s, final) {
     const f = nivel(s), z = s.promesa && zest(s, s.promesa.z), cump = z ? z.q[s.promesa.dim] >= s.promesa.meta : null;
     const o = s.obras.filter(o => o.lista).sort((a, b) => b.d - a.d)[0];
-    const x = { ni: s.ni, cargo: genero(s, f.cargo), corto: f.corto, de: f.inicio[0], a: fecha(s).anio - (fecha(s).k ? 0 : 1), aprob: Math.round(aprob(s)), obras: s.hechas, resueltos: s.resueltos, deuda: s.deuda || 0, promesa: s.promesa && s.promesa.n, cumplida: cump, ej: s.ejFin, prom: z ? [Math.min(Math.floor(z.q[s.promesa.dim]), cump ? 100 : s.promesa.meta - 1), s.promesa.meta] : null, obra: o && art(`${o.n.toLowerCase()} en ${o.lugar}`), final, voto: s.votoGanado || null };
+    const x = { ni: s.ni, cargo: genero(s, f.cargo), corto: f.corto, de: f.inicio[0], a: fecha(s).anio - (fecha(s).k ? 0 : 1), aprob: Math.round(aprob(s)), obras: s.hechas, resueltos: s.resueltos, deuda: s.deuda || 0, promesa: s.promesa && s.promesa.n, cumplida: cump, ej: s.ejFin, prom: z ? [Math.min(Math.floor(z.q[s.promesa.dim]), cump ? 100 : s.promesa.meta - 1), s.promesa.meta] : null, obra: o && art(`${o.n.toLowerCase()} en ${o.lugar}`), final, voto: s.votoGanado || null, modo: s.anual ? 'rapida' : s.modo, caso: !!s.osc.caso || final === 'fiscalia' };          // `modo` y `caso` son para el puntaje (logros.js)
     x.a = Math.max(x.a, x.de); const w = s.m;
     x.m = { ...w, entra: r2(w.entra), sale: r2(w.sale), q1: [0, 1, 2, 3].map(i => Math.round(media(s, i))), z: s.zonas.map(z => [z.id, Math.round(z.a)]), obras: s.obras.filter(o => o.lista).map(o => [o.n, o.lugar, o.pos]), r: Math.round(s.r), con: Math.round(s.con), ultimo: periodos(s, w.h.length - 1) };
     s.tray.push(x); return x;

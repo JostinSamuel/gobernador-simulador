@@ -1,7 +1,7 @@
 // Resumen del mandato en pantallas que se pasan una por una, y la tarjeta que se copia como imagen.
 (function (g) {
   const M = MOTOR, C = CONTENIDO, e = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-  const X = { tinta: '#12343b', papel: '#fffaf0', arena: '#f6e9cb', mar: '#0b7f95', rojo: '#b92c25', sol: '#ffc933', rosa: '#c2185b', bien: '#0d7a5f' };
+  const X = { tinta: '#12343b', papel: '#fffaf0', arena: '#f6e9cb', mar: '#0b7f95', rojo: '#b92c25', sol: '#ffc933', rosa: '#c2185b', bien: '#0d7a5f', teja: '#a8480c' };
   const mega = t => { const n = String(t).length; return `<strong class="mega num" style="font-size:min(22vw,${Math.round(160 / n)}vw,${Math.round(900 / n)}px,124px)">${t}</strong>`; };
   const cuenta = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 
@@ -39,12 +39,12 @@
 
   // ---------- tarjeta para copiar ----------
   const W = 1080, H = 1350;
-  function lienzo(fondo) { const c = document.createElement('canvas'); c.width = W; c.height = H; const k = c.getContext('2d'); k.fillStyle = fondo; k.fillRect(0, 0, W, H); k.textBaseline = 'alphabetic'; return [c, k]; }
+  function lienzo(fondo, alto = H) { const c = document.createElement('canvas'); c.width = W; c.height = alto; const k = c.getContext('2d'); k.fillStyle = fondo; k.fillRect(0, 0, W, alto); k.textBaseline = 'alphabetic'; return [c, k]; }
   function txt(k, t, x, y, px, col, { titulo = false, peso = 400, ancho = 9999, al = 'left' } = {}) {
     k.fillStyle = col; k.textAlign = al; const f = p => k.font = titulo ? `400 ${p}px "Lilita One", Rubik, sans-serif` : `${peso} ${p}px Rubik, sans-serif`; f(px); while (k.measureText(t).width > ancho && px > 18) f(--px); k.fillText(t, x, y); return px;
   }
-  function parrafo(k, t, x, y, px, col, ancho, lin, max = 3, peso = 400) {
-    k.font = `${peso} ${px}px Rubik, sans-serif`; k.fillStyle = col; k.textAlign = 'left'; const l = ['']; for (const p of t.split(' ')) { const n = l[l.length - 1]; if (n && k.measureText(n + ' ' + p).width > ancho) l.push(p); else l[l.length - 1] = n ? n + ' ' + p : p; }
+  function parrafo(k, t, x, y, px, col, ancho, lin, max = 3, peso = 400, al = 'left') {
+    k.font = `${peso} ${px}px Rubik, sans-serif`; k.fillStyle = col; k.textAlign = al; const l = ['']; for (const p of t.split(' ')) { const n = l[l.length - 1]; if (n && k.measureText(n + ' ' + p).width > ancho) l.push(p); else l[l.length - 1] = n ? n + ' ' + p : p; }
     if (l.length > max) { l.length = max; while (k.measureText(l[max - 1] + '…').width > ancho) l[max - 1] = l[max - 1].slice(0, -1); l[max - 1] += '…'; } l.forEach((s, i) => k.fillText(s, x, y + i * lin)); return y + l.length * lin;
   }
   const caja = (k, x, y, w, h, r, col) => { k.fillStyle = col; k.beginPath(); k.roundRect(x, y, w, h, r); k.fill(); };
@@ -70,14 +70,14 @@
       const q = 60 + i * 485; caja(k, q, 912, 475, 268, 26, X.papel); txt(k, t, q + 26, 960, 36, col, { titulo: true }); let y = 1003; if (!l.length) parrafo(k, no, q + 26, y, 27, X.tinta, 425, 32); for (const n of l.slice(0, 3)) { if (y > 1160) break; k.fillStyle = col; k.beginPath(); k.arc(q + 33, y - 9, 7, 0, 7); k.fill(); y = parrafo(k, n[0], q + 54, y, 26, X.tinta, 398, 30, 2) + 10; }
     });
     // cierre
-    txt(k, d.estilo[0], 60, 1258, 58, X.sol, { titulo: true, ancho: 600 }); txt(k, x.cumplida ? 'Cumplió su promesa' : 'No cumplió su promesa', 62, 1302, 30, '#fff', { peso: 500 }); txt(k, 'GobiernaPe', 1020, 1302, 30, claro, { peso: 500, al: 'right' }); return c;
+    txt(k, d.estilo[0], 60, 1258, 58, X.sol, { titulo: true, ancho: 600 }); txt(k, x.cumplida ? 'Cumplió su promesa' : 'No cumplió su promesa', 62, 1302, 30, '#fff', { peso: 500 }); txt(k, `${LOGROS.puntaje(x).total} puntos`, 1020, 1258, 58, '#fff', { titulo: true, al: 'right', ancho: 340 }); txt(k, 'GobiernaPe', 1020, 1302, 30, claro, { peso: 500, al: 'right' }); return c;
   }
   async function tarjetaCarrera(s, frase) {
     await letras(); const [c, k] = lienzo(X.tinta); txt(k, s.nombre, 60, 128, 92, '#fff', { titulo: true, ancho: 960 }); parrafo(k, frase + '.', 62, 182, 38, '#cfe3e6', 950, 46, 2);
     const n = s.tray.length, h = 300, tot = s.tray.reduce((a, t) => [a[0] + t.obras, a[1] + t.resueltos, a[2] + (t.cumplida ? 1 : 0)], [0, 0, 0]), F = [X.mar, X.rosa, X.rojo]; let y = 270;
     for (const t of s.tray) {
       caja(k, 60, y, 960, h - 24, 34, F[t.ni]); txt(k, t.cargo, 100, y + 74, 52, '#fff', { titulo: true, ancho: 600 }); txt(k, `${t.de} a ${t.a}${t.voto ? `, con ${t.voto}% de los votos` : ''}`, 100, y + 120, 30, '#ffffffdd', { ancho: 580 });
-      txt(k, `${cuenta(t.obras, 'obra', 'obras')} y ${cuenta(t.resueltos, 'problema resuelto', 'problemas resueltos')}`, 100, y + 186, 32, '#fff', { peso: 500, ancho: 600 }); txt(k, t.cumplida ? 'Cumplió su promesa' : 'No cumplió su promesa', 100, y + 230, 30, t.cumplida ? '#d8ffe9' : '#ffe0b8', { peso: 500 });
+      txt(k, `${cuenta(t.obras, 'obra', 'obras')} y ${cuenta(t.resueltos, 'problema resuelto', 'problemas resueltos')}`, 100, y + 186, 32, '#fff', { peso: 500, ancho: 600 }); const pt = LOGROS.puntaje(t); txt(k, (pt ? `${pt.total} puntos. ` : '') + (t.cumplida ? 'Cumplió su promesa' : 'No cumplió su promesa'), 100, y + 230, 30, t.cumplida ? '#d8ffe9' : '#ffe0b8', { peso: 500 });
       txt(k, t.aprob + '%', 985, y + 160, 140, X.sol, { titulo: true, al: 'right' }); txt(k, 'aprobación', 985, y + 206, 30, '#fff', { al: 'right' }); y += h;
     }
     for (let i = n ? s.tray[n - 1].ni + 1 : 0; i < 3; i++) { k.setLineDash([14, 12]); k.strokeStyle = '#5b7b83'; k.lineWidth = 4; k.beginPath(); k.roundRect(62, y + 2, 956, h - 28, 34); k.stroke(); k.setLineDash([]); txt(k, C.NIVELES[i].corto === 'Perú' ? 'Presidenciales (Perú)' : C.NIVELES[i].corto, 100, y + 130, 48, '#7f9da4', { titulo: true }); txt(k, 'No llegó esta vez', 100, y + 180, 32, '#7f9da4'); y += h; }
@@ -88,11 +88,16 @@
   let baja; const enClaude = () => globalThis.claude && typeof claude.use === 'function';
   const descargas = () => baja || (baja = enClaude() ? claude.use('downloads').catch(() => null) : Promise.resolve({ save: ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); } }));
   const blob = c => new Promise((si, no) => c.toBlob(b => b ? si(b) : no(Error('imagen')), 'image/png'));
-  const acciones = '<div class="acciones"><button class="btn" type="button" data-r="copia">Copiar imagen</button><button class="btn sec" type="button" data-r="baja" hidden>Descargar</button></div><p class="aviso" role="status"></p>';
-  // `caja` contiene los botones; `c` es la tarjeta ya dibujada
-  function conecta(caja, c, archivo) {
+  const acciones = '<div class="acciones"><button class="btn" type="button" data-r="copia">Copiar imagen</button><button class="btn sec" type="button" data-r="baja" hidden>Descargar</button><button class="btn sec" type="button" data-r="manda" hidden>Compartir</button></div><p class="redes" hidden>Publicar el texto y el enlace en <a data-r="x" target="_blank" rel="noopener">X</a> o <a data-r="wa" target="_blank" rel="noopener">WhatsApp</a>. La imagen la pegas tú.</p><p class="aviso" role="status"></p>';
+  // `caja` contiene los botones; `c` es la tarjeta ya dibujada. `texto`: lo que acompaña a la imagen al compartirla, con el enlace del juego.
+  const WEB = 'https://gobiernape.vercel.app/';
+  function conecta(caja, c, archivo, texto) {
     const b = blob(c), di = t => caja.querySelector('.aviso').textContent = t, img = caja.querySelector('img'); b.then(x => img.src = URL.createObjectURL(x));
     caja.querySelector('[data-r=copia]').addEventListener('click', async () => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]); di('Imagen copiada. Pégala donde quieras.'); } catch (z) { console.warn(z.message); di('Tu navegador no dejó copiarla. Mantén presionada la imagen, o haz clic derecho, para copiarla o guardarla.'); } });
+    if (texto) {
+      const q = d => caja.querySelector(`[data-r=${d}]`), u = encodeURIComponent; caja.querySelector('.redes').hidden = false; q('x').href = `https://x.com/intent/post?text=${u(texto)}&url=${u(WEB)}`; q('wa').href = `https://wa.me/?text=${u(`${texto} ${WEB}`)}`;
+      b.then(x => { const f = new File([x], archivo, { type: 'image/png' }), m = q('manda'); if (!navigator.canShare || !navigator.canShare({ files: [f] })) return; m.hidden = false; m.addEventListener('click', () => navigator.share({ files: [f], text: `${texto} ${WEB}` }).catch(z => { if (z.name !== 'AbortError') di('No se pudo compartir. Copia la imagen y pégala.'); })); }).catch(z => console.warn(z.message));
+    }
     descargas().then(D => { if (!D) return; const q = caja.querySelector('[data-r=baja]'); q.hidden = false; q.addEventListener('click', async () => { try { await D.save({ filename: archivo, data: await b }); } catch { di('No se guardó la imagen.'); } }); });
   }
   const limpio = t => t.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -109,6 +114,7 @@
       [d.dif >= 0 ? X.bien : X.rojo, '#fff', `<p>${d.dif >= 0 ? 'Cerraste en verde' : 'Cerraste en rojo'}</p>${mega((d.dif >= 0 ? '+' : '') + d.plata(d.dif))}<p>Recibiste ${d.plata(d.ini)} y dejas ${x.deuda ? `una deuda de ${d.plata(x.deuda)}` : d.plata(d.fin)}.${m.fijo ? ` Mantener tus obras costó ${d.plata(m.fijo)}.` : ''}</p><div class="columnas" role="img" aria-label="Presupuesto al cierre de cada periodo: ${m.h.slice(1).map((h, i) => per[i] + ' ' + d.plata(h[1])).join(', ')}">${m.h.slice(1).map((h, i) => `<div><i class="${h[1] >= m.h[i][1] ? 'mas' : 'menos'}" style="height:${Math.max(3, h[1] / mx * 100)}%"></i></div>`).join('')}</div><p class="ejes"><span>${e(per[0])}</span><span>${e(per[per.length - 1])}</span></p><p>En total entraron ${d.plata(m.entra)} y gastaste ${d.plata(m.sale)}.</p>`],
       [X.sol, X.tinta, `<p>${x.obras === 1 ? 'Entregaste' : 'Obras entregadas'}</p>${mega(x.obras === 1 ? '1 obra' : x.obras)}${m.obras.length ? `<ul>${m.obras.slice(0, 3).map(o => `<li><b>${e(o[0])}</b><small>${e(o[1])}</small></li>`).join('')}${m.obras.length > 3 ? `<li>y ${m.obras.length - 3} más</li>` : ''}</ul>` : '<p>No llegaste a inaugurar ninguna.</p>'}${m.vot ? `<p>${m.vot === 1 ? 'Ganaste 1 votación' : `Ganaste ${m.vot} votaciones`} en el ${x.ni === 2 ? 'Congreso' : 'concejo'}.</p>` : ''}${m.fiestas ? `<p>Cortaste la cinta en ${m.fiestas === 1 ? '1 inauguración' : `${m.fiestas} inauguraciones`}.</p>` : ''}<div class="temas">${d.suben.map(t => `<div><span>${t.t}</span><b class="num">${t.a} <span aria-label="a">→</span> ${t.b}</b><em class="${t.b >= t.a ? 'mas' : 'menos'}">${t.b >= t.a ? '+' : '-'}${Math.abs(t.b - t.a)}</em></div>`).join('')}</div>`],
       [X.tinta, '#fff', `<p>De tus decisiones</p>${mega(d.pct + '%')}<p>salió bien. ${d.fallo ? `Cuando algo falló, casi siempre fue porque ${d.fallo}.` : ''}</p><h3 class="ver">Aciertos</h3><ul class="ver">${li(d.buenas, 'Nada que presumir.')}</ul><h3 class="mal">Desaciertos</h3><ul class="mal">${li(d.malas, 'Ninguno grave.')}</ul>`],
+      ...(p => [[X.teja, '#fff', `<p>Tu puntaje en ${e(x.corto)}</p>${mega(p.total)}<p>de 1000 puntos. ${x.ant && p.total > x.ant ? `Superaste tu récord de ${x.ant}.` : x.ant > p.total ? `Tu récord es ${x.ant}.` : ''}</p><ul class="puntaje">${p.partes.map(y => `<li><b>${y.n}</b><strong class="num">${y.v < 0 ? '-' : ''}${Math.abs(y.v)}</strong><small>${y.d}</small>${y.max && y.v >= 0 ? `<i><u style="width:${y.v / y.max * 100}%"></u></i>` : ''}</li>`).join('')}</ul>`]])(LOGROS.puntaje(x)),
       [X.mar, '#fff', `<div class="final"><div><p>Tu estilo de gobierno</p><strong class="estilo num">${d.estilo[0]}</strong><p>${d.estilo[1]}</p></div><img alt="Tarjeta con el resumen de tu mandato">${acciones}</div>`]];
   }
   let ab = null;
@@ -120,10 +126,10 @@
     const ve = n => { if (n >= P.length) return cierra(); i = Math.max(0, n); S.forEach((q, j) => q.hidden = j !== i); I.forEach((q, j) => q.className = j <= i ? 'ya' : ''); at.disabled = !i; si.textContent = i === P.length - 1 ? 'Continuar' : 'Siguiente'; el.style.background = P[i][0]; el.querySelector('.marco').style.color = P[i][1]; S[i].scrollTop = 0; };
     at.addEventListener('click', () => ve(i - 1)); si.addEventListener('click', () => ve(i + 1)); el.querySelector('.cierra').addEventListener('click', () => cierra());
     const tecla = v => { if (v.key === 'Escape') cierra(); else if (v.key === 'ArrowRight' && i < P.length - 1) ve(i + 1); else if (v.key === 'ArrowLeft') ve(i - 1); else if (v.key === 'Tab') { const f = [...el.querySelectorAll('button')].filter(b => b.offsetParent && !b.disabled), a = f[0], b = f[f.length - 1]; if (v.shiftKey && document.activeElement === a) { b.focus(); v.preventDefault(); } else if (!v.shiftKey && document.activeElement === b) { a.focus(); v.preventDefault(); } } };
-    addEventListener('keydown', tecla); ab = { el, tecla, foco, alCerrar }; ve(0); si.focus(); tarjeta(d, s.nombre, s.gen).then(c => el.isConnected && conecta(el.querySelector('.final'), c, `mandato-${limpio(x.corto)}.png`)).catch(z => console.warn('tarjeta', z.message));
+    addEventListener('keydown', tecla); ab = { el, tecla, foco, alCerrar }; ve(0); si.focus(); tarjeta(d, s.nombre, s.gen).then(c => el.isConnected && conecta(el.querySelector('.final'), c, `mandato-${limpio(x.corto)}.png`, `Cerré mi mandato en ${x.corto} con ${LOGROS.puntaje(x).total} puntos y ${x.aprob}% de aprobación en GobiernaPe.`)).catch(z => console.warn('tarjeta', z.message));
   }
   function cierra(callado) { if (!ab) return; const { el, tecla, foco, alCerrar } = ab; ab = null; removeEventListener('keydown', tecla); el.remove(); if (callado) return; if (alCerrar) alCerrar(); else if (foco && foco.isConnected) foco.focus(); }
   // Tarjeta de toda la carrera, dentro del panel final
-  async function carrera(caja, s, frase) { const c = await tarjetaCarrera(s, frase); if (caja.isConnected) conecta(caja, c, 'mi-carrera.png'); }
-  g.RESUMEN = { abre, cierra, carrera, acciones };
+  async function carrera(caja, s, frase) { const c = await tarjetaCarrera(s, frase); if (caja.isConnected) conecta(caja, c, 'mi-carrera.png', `${frase}. Así fue mi carrera en GobiernaPe.`); }
+  g.RESUMEN = { abre, cierra, carrera, acciones, conecta, pincel: { letras, lienzo, txt, parrafo } };
 })(globalThis);
