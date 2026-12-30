@@ -35,7 +35,9 @@ Para empezar buscas tu distrito por nombre, por sector o en el mapa de Lima. El 
 19. **Ranking.** Hay una tabla por distrito, una de Lima y una de presidentes, separadas por modo de juego. Eliges un apodo y entran tus mejores puntajes; después, tus récords se envían solos. El servidor vuelve a calcular cada puntaje y rechaza lo que las reglas no permiten. Eso dificulta las trampas, pero no las impide del todo.
 20. **Sonidos.** Notas cortas y suaves avisan logros, pérdidas, votaciones, inauguraciones, accidentes y elecciones. El botón del parlante los apaga, y el juego recuerda tu elección.
 
-La partida, los logros y los puntajes se guardan solos en el navegador. Lo único que sale de ahí es lo que mandas al ranking con tu apodo.
+21. **Cuenta.** Es opcional. Con «Continuar con Google» tu partida, tus logros y tu apodo te siguen a otro equipo, y varias personas pueden usar la misma computadora. Si jugaste en dos equipos a la vez, eliges con qué partida seguir. Los logros se suman. Al cerrar sesión, lo tuyo sale de ese equipo.
+
+Sin cuenta, la partida, los logros y los puntajes se guardan solo en el navegador, y lo único que sale de ahí es lo que mandas al ranking con tu apodo.
 
 ## Levantarlo
 
@@ -93,6 +95,13 @@ Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chr
 | `js/ranking-ui.js` | La pantalla del ranking, el apodo y el envío. |
 | `api/ranking.js` | El servicio del ranking. Vercel lo publica en `/api/ranking`. |
 | `ranking/revisa.js` | Lo que se revisa de cada mandato y de cada apodo antes de aceptarlo. |
+| `ranking/base.js` | La conexión con la base, el freno de pedidos y la reserva de apodos. |
+| `js/cuenta.js` | Dónde guarda cada persona lo suyo en el navegador y cuándo se sube. |
+| `js/cuenta-ui.js` | Las pantallas de la cuenta. |
+| `js/cuenta-id.js` | El ID de cliente de Google. Es público. |
+| `api/cuenta.js` | El servicio de cuentas. Vercel lo publica en `/api/cuenta`. |
+| `cuenta/google.js` | Comprueba el pase firmado por Google. |
+| `privacidad.html` | Qué se guarda y cómo borrarlo. Cámbiala si guardas algo más. |
 | `ranking/falso.js` | La base de mentira que usa `npm start`. |
 | `js/fotos.js` | Las fotos de cada obra inaugurada y el álbum que las muestra. |
 | `js/firma.js` | La firma que dibujas en cada resolución. Se guarda solo en tu navegador. |
@@ -107,6 +116,7 @@ Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chr
 | `pruebas/simular.js` | Juega miles de partidas para medir la dificultad: `npm run simular`, o `node pruebas/simular.js comas` para un solo distrito. |
 | `pruebas/logros.js` | Comprueba el puntaje y los logros, y mide qué tan difícil es cada uno: `node pruebas/logros.js comas 40`, o `reglas` para solo comprobar. |
 | `pruebas/ranking.js` | Comprueba el ranking con partidas jugadas y con trampas: `node pruebas/ranking.js`. |
+| `pruebas/cuenta.js` | Comprueba entrar, guardar, los choques entre equipos y borrar: `node pruebas/cuenta.js`. |
 | `pruebas/respuestas.js` | Comprueba que cada respuesta del debate tenga su animación: `node pruebas/respuestas.js`. Córrela si cambias un texto de `armaDebate`. |
 | `pruebas/oscuro.js` | Comprueba las reglas del lado oscuro: `node pruebas/oscuro.js`. |
 | `pruebas/deudas.js` | Comprueba las reglas de deudas y quiebra: `node pruebas/deudas.js`. |
@@ -118,6 +128,15 @@ Usa una base Upstash Redis conectada al proyecto desde el panel de Vercel, que p
 Para borrar a alguien, en el explorador de datos de Upstash busca su código en `gp:nombres` (al lado de su apodo) y quítalo de la tabla, por ejemplo `gp:v1:rapida:distrito:comas`. De cada jugador se guarda el apodo, un código, el puntaje, la aprobación, las obras y la fecha.
 
 Si agregas distritos o cambias zonas, turnos o topes de obras, corre `node pruebas/ranking.js`: si rechaza partidas reales, ajusta `ranking/revisa.js`.
+
+## Las cuentas
+
+Usan la misma base que el ranking. El ID de cliente de Google está en `js/cuenta-id.js`. Se administra en [Google Auth Platform](https://console.cloud.google.com/auth/clients) como aplicación web, con los orígenes `https://gobiernape.vercel.app`, `http://localhost` y `http://localhost:5173`. El secreto del cliente no se usa: no lo pongas en el código. Si cambia la dirección del juego, agrega la nueva en Google.
+
+- En la base no hay correos ni nombres de Google, solo una huella del identificador. La sesión vive en una cookie que la página no puede leer.
+- Una partida ocupa unos 8 KB. Se sube como mucho cada dos minutos y al salir de la página, para cuidar el plan gratis de Upstash (500 mil comandos al mes y 256 MB). Si se llega al tope, se sigue jugando con la copia del navegador.
+- Una cuenta sin uso se borra al año. La sesión dura 90 días sin entrar.
+- Con `npm start` hay dos cuentas de prueba, que se borran al apagar el juego. Para simular otro equipo, abre una ventana de incógnito.
 
 ## Gestión detallada
 

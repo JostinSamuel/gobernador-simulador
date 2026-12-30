@@ -10,15 +10,17 @@
   // J: { M, e, P (íconos de ui.js), get s, get ocupado, set ocupado, alCerrar }
   g.LOGROSUI = J => {
     const { e, M } = J, juego = document.getElementById('juego'), trazo = k => P[k] || J.P[k], ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${trazo(k)}"/></svg>`;
-    let D = L.vacio(); try { const x = JSON.parse(localStorage.getItem(CLAVE)); if (x && x.l && x.m) D = x; } catch { }
-    const guarda = () => { try { localStorage.setItem(CLAVE, JSON.stringify(D)); } catch { } }, medalla = x => `<span class="medalla" style="--c:${COLOR[x.g]}">${ico(x.i)}</span>`;
+    let D = L.vacio(); try { const x = JSON.parse(localStorage.getItem(CUENTA.k(CLAVE))); if (x && x.l && x.m) D = x; } catch { }
+    const guarda = () => { try { localStorage.setItem(CUENTA.k(CLAVE), JSON.stringify(D)); } catch { } CUENTA.cambio('logros'); }, medalla = x => `<span class="medalla" style="--c:${COLOR[x.g]}">${ico(x.i)}</span>`;
+    // Llegaron logros o apodo de otro equipo: se releen sin cambiar el objeto, porque el ranking usa el mismo
+    const relee = () => { try { const x = JSON.parse(localStorage.getItem(CUENTA.k(CLAVE))); if (x && x.l && x.m) { D.l = x.l; D.m = x.m; } } catch { } RK.relee(); };
     const van = () => L.LISTA.filter(x => D.l[x.id]).length, cuantos = () => `${van()} de ${L.LISTA.length}`, puntos = n => `${n} ${n === 1 ? 'punto' : 'puntos'}`;
 
     const RK = RANKINGUI({ e, D, get s() { return J.s; } }); setTimeout(RK.pendientes, 5000);
 
     // ---------- aviso ----------
     // Espera a que se cierre lo que esté en pantalla (ceremonia, debate, crisis, resumen) para no taparlo ni adelantar un resultado.
-    let cola = [], reloj = 0; const tapado = () => J.ocupado || document.hidden || juego.querySelector('#resumen,#ceremonia,#debate,#crisis,#logros,#logro');
+    let cola = [], reloj = 0; const tapado = () => J.ocupado || document.hidden || juego.querySelector('#resumen,#ceremonia,#debate,#crisis,#logros,#logro,#cuenta');
     function mira() { const antes = JSON.stringify(D), N = L.revisa(J.s, D, new Date().toISOString().slice(0, 10)); if (JSON.stringify(D) !== antes) { guarda(); RK.pendientes(); } if (!N.length) return; cola.push(...N); clearTimeout(reloj); reloj = setTimeout(avisa, 900); }
     function avisa() {
       clearTimeout(reloj); if (!cola.length) return; if (tapado()) { reloj = setTimeout(avisa, 700); return; }
@@ -38,7 +40,8 @@
       };
       addEventListener('keydown', tecla); ab = { el, tecla, foco }; id ? detalle(id) : t ? ranking(t) : lista();
     }
-    function cierra() { if (!ab) return; const { el, tecla, foco } = ab; ab = null; removeEventListener('keydown', tecla); el.remove(); J.ocupado = false; if (foco && foco.isConnected) foco.focus(); J.alCerrar(); if (cola.length) avisa(); }
+    function cierra() { if (!ab) return; const { el, tecla, foco } = ab; ab = null; removeEventListener('keydown', tecla); el.remove(); J.ocupado = false; if (foco && foco.isConnected) foco.focus(); sigue(); }
+    function sigue() { J.alCerrar(); if (cola.length) avisa(); }
     function arma(html) { ab.el.innerHTML = `<div class="marco">${html}</div>`; ab.el.scrollTop = 0; ab.el.querySelector('.cerrar').addEventListener('click', cierra); }
     const MODO = { rapida: 'Carrera rápida', detallada: 'Gestión detallada' };
     function marcas() {
@@ -52,7 +55,7 @@
     function lista(vuelve) {
       arma(`<header><div><h2>Logros</h2><p>Tienes ${cuantos()}.</p></div><button class="cerrar" type="button">Cerrar</button></header>${cambio('logros')}<div class="barra"><i style="width:${van() / L.LISTA.length * 100}%"></i></div>
         ${L.GRUPOS.map(([k, n]) => `<section><h3>${n}</h3><div class="medallas">${L.LISTA.filter(x => x.g === k).map(x => D.l[x.id] ? `<button type="button" class="ficha" data-l="${x.id}">${medalla(x)}<span><b>${e(x.n)}</b><small>${e(x.d)}</small><em>Compartir</em></span></button>` : `<div class="ficha falta">${medalla(x)}<span><b>${e(x.n)}</b><small>${e(x.d)}</small></span></div>`).join('')}</div></section>`).join('')}
-        <section class="marcas"><h3>Tus mejores puntajes</h3>${marcas()}</section><p class="chico">Tus logros y puntajes se guardan en este navegador. Si borras sus datos, se pierden. Al ranking solo llega lo que envías con tu apodo.</p>`); conecta();
+        <section class="marcas"><h3>Tus mejores puntajes</h3>${marcas()}</section><p class="chico">${CUENTA.activa ? 'Tus logros y puntajes se guardan en tu cuenta.' : 'Tus logros y puntajes se guardan en este navegador. Si borras sus datos, se pierden.'} Al ranking solo llega lo que envías con tu apodo.</p>`); conecta();
       ab.el.querySelectorAll('[data-l]').forEach(b => b.addEventListener('click', () => detalle(b.dataset.l))); (vuelve && ab.el.querySelector(`[data-l="${vuelve}"]`) || ab.el.querySelector('.cerrar')).focus();
     }
     function detalle(id) {
@@ -76,6 +79,6 @@
 
     // Botón flotante, solo en computadora. En el celular se entra desde Más y desde el inicio.
     const b = document.createElement('button'); b.id = 'trofeo'; b.type = 'button'; b.title = 'Logros y ranking'; b.setAttribute('aria-label', b.title); b.innerHTML = ico('trofeo'); b.addEventListener('click', () => abre()); juego.append(b);
-    return { mira, abre, cuantos, puntos, ico, imagen, get D() { return D; }, ranking: t => abre(null, t || true), boton: () => `<div class="dos"><button class="btn sec" data-a="logros">Logros<small>Tienes ${cuantos()}</small></button><button class="btn sec" data-a="ranking">Ranking<small>Mira quién va primero</small></button></div>` };
+    return { mira, relee, sigue, abre, cuantos, puntos, ico, imagen, get D() { return D; }, ranking: t => abre(null, t || true), boton: () => `<div class="dos"><button class="btn sec" data-a="logros">Logros<small>Tienes ${cuantos()}</small></button><button class="btn sec" data-a="ranking">Ranking<small>Mira quién va primero</small></button></div>` };
   };
 })(globalThis);

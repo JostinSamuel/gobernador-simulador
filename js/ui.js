@@ -11,6 +11,7 @@
   P.foco = 'M12 2a7 7 0 00-4 12.700V17h8v-2.300A7 7 0 0012 2zM8.500 18.500h7V20h-7zM10 21h4v1.500h-4z';
   P.carta = 'M2 5h20v14H2zM4.500 7L12 12.500 19.500 7zM4 9v8h16V9l-8 6z';
   Object.assign(P, { equipo: 'M8 4a3.500 3.500 0 110 7 3.500 3.500 0 010-7zM16.500 5.500a3 3 0 110 6 3 3 0 010-6zM1.500 20c0-4.500 2.500-7.500 6.500-7.500s6.500 3 6.500 7.500zM16 20c0-2.600-.7-4.800-2-6.400.7-.4 1.500-.6 2.500-.6 3.500 0 5.500 2.700 5.500 7z', zonas: 'M2 5l6-2.500 8 3L22 3v16l-6 2.500-8-3L2 21zM8 5v11l8 3V8z', mas: 'M4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4z', lista: 'M4 4h4v4H4zM10 5h10v2.500H10zM4 10h4v4H4zM10 11h10v2.500H10zM4 16h4v4H4zM10 17h10v2.500H10z', atras: 'M15 4l2.500 2.500L12 12l5.500 5.500L15 20l-8-8z', rival: 'M3 10v4h3l9 5V5L6 10zM17 8.500c2 1 2 6 0 7z' });
+  P.nube = 'M7 19a5 5 0 01-.6-9.960A6 6 0 0118 9.200 5 5 0 0117.500 19zM11 16.500h2V13h2.300L12 9.300 8.700 13H11z';
   P.meta = 'M5 2h2v20H5zM8 3h12l-3 4.500L20 12H8z';
   P.sobre = 'M7.500 3h9l2 7H22v2H2v-2h3.500zM7 14a3.500 3.500 0 013.400 2.700h3.200A3.500 3.500 0 1117 21a3.500 3.500 0 01-3.400-2.700h-3.200A3.500 3.500 0 117 14z';
   const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${P[k]}"/></svg>`;
@@ -30,8 +31,9 @@
 
   // Las partidas de prueba se guardan aparte, para no tocar la partida de verdad. Los atajos solo aparecen en la computadora de quien desarrolla.
   const PRUEBA = 'gobernanza-prueba', LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname), clave = () => s && s.prueba ? PRUEBA : s && s.modo === 'detallada' ? CLAVE_D : CLAVE;
-  const guarda = () => { LG.mira(); try { localStorage.setItem(clave(), JSON.stringify(s)); } catch { } };
-  const carga = (k = CLAVE) => { try { const x = JSON.parse(localStorage.getItem(k)); return x && x.v >= 2 ? M.migra(x) : null; } catch { return null; } };
+  const ranura = () => s && !s.prueba ? s.modo === 'detallada' ? 'detallada' : 'rapida' : '';          // cómo se llama en la cuenta
+  const guarda = () => { LG.mira(); try { const k = CUENTA.k(clave()), t = JSON.stringify(s); if (t === localStorage.getItem(k)) return; localStorage.setItem(k, t); if (!s.prueba) CUENTA.cambio(ranura()); } catch { } };
+  const carga = (k = CLAVE) => { try { const x = JSON.parse(localStorage.getItem(CUENTA.k(k))); return x && x.v >= 2 ? M.migra(x) : null; } catch { return null; } };
   function pon(html, acc = {}) { panel.innerHTML = html; panel.classList.toggle('noche', html.includes('data-noche')); panel.scrollTop = 0; panel.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => {
     if (ocupado) return;
     // Donde no hay firma, el primer toque elige y el segundo confirma
@@ -186,6 +188,8 @@
     envia: (z, o, m) => { if (m.vota) return votacion(z, o, m); const a = M.foto(s), r = M.construye(s, z, o, m.id); sale(); if (r) { MAPA.vuela(o.pos); tirada(o.n, r, regresa, a); } } });
   // Logros y puntajes, en logros-ui.js. Al cerrar esa pantalla vuelven a correr los relojes que se frenaron mientras estaba abierta.
   const LG = LOGROSUI({ M, e, P, get s() { return s; }, get ocupado() { return ocupado; }, set ocupado(v) { ocupado = v; }, alCerrar: () => { if (s && s.fase === 'gestion' && !s.jura && ['mapa', 'tab'].includes(vista())) { esperaAccidente(); esperaCrisis(); } } }), puntosDe = x => { const p = LOGROS.puntaje(x); return p ? LG.puntos(p.total) : ''; };
+  // La cuenta de Google, en cuenta-ui.js. Si llega una partida de otro equipo y estás en el inicio, se vuelve a dibujar.
+  const CU = CUENTAUI({ M, e, ico, get s() { return s; }, get ocupado() { return ocupado; }, set ocupado(v) { ocupado = v; }, abierta: () => s && s.fase !== 'promesa' ? ranura() : '', llega: () => { LG.relee(); if (!s) { const y = panel.scrollTop; inicio(); panel.scrollTop = y; } }, alCerrar: () => LG.sigue() });
   // La gestión detallada vive en gestion-ui.js y usa estas piezas
   const GU = GESTIONUI({ M, e, ico, cuenta, efs, pon, panel, hud, guarda, animaHud, quien: y => quien(y), capac: y => capac(y), virtud: (y, i) => virtud(y, i), refresca: () => refresca(), sale: () => sale(), agenda: () => agenda(), regresa: () => regresa(), decidir: D => decidir(D), llano: l => llano(l), hemiciclo: v => hemiciclo(v), leyenda: v => leyenda(v), bancas: (v, t) => bancas(v, t).replace(/Explicar la obra en/g, 'Explicar tu decisión en').replace(/veeduría de la obra/g, 'veeduría de tus gastos').replace(/, la obra termina [^<,]* después/g, ''), cuentaVotos: (...a) => cuentaVotos(...a), get s() { return s; }, get ocupado() { return ocupado; } });
   const trazada = o => M.tipoMano(o), otraVez = (z, o) => o.cu ? pavimentar(z, o.cu) : o.luz ? AM.luz(z, o.luz) : AM.tubo(z, o.tubo);
@@ -236,14 +240,14 @@
       <div class="escalera">${['Alcaldía de ' + elegido().corto, 'Lima Metropolitana', 'Presidenciales (Perú)'].map((x, i) => `<span class="${i ? '' : 'ya'}">${x}</span>`).join('')}</div>
       ${g && g.fase !== 'fin' ? `<button class="btn sec" data-a="sigue">Continuar como ${e(M.genero(g, M.nivel(g).cargo))}</button>` : ''}
       ${gd && gd.fase !== 'fin' ? `<button class="btn sec" data-a="sigued">Continuar la gestión detallada<small>${e(M.genero(gd, M.nivel(gd).cargo))}${gd.fase === 'gestion' ? ', ' + M.periodo(gd).toLowerCase() : ''}</small></button>` : ''}
-      ${LG.boton()}
+      ${CU.boton()}${LG.boton()}
       <h3>Cómo quieres jugar</h3><div class="perfiles modos" role="group" aria-label="Modo de juego">${[['rapida', 'Carrera rápida', 'Pocas decisiones grandes. De alcalde a presidente en una sentada.'], ['detallada', 'Gestión detallada', 'Mes a mes en los tres cargos: presupuesto del año, obras por etapas, servicios por zona, alcaldes, ministros y Congreso.']].map(([k, n, d]) => `<button type="button" data-m="${k}" aria-pressed="${cuadro.modo === k}"><b>${n}</b>${d}</button>`).join('')}</div>
       ${LOCAL ? `<div class="prueba"><b>Solo en tu computadora</b>${gp && gp.fase !== 'fin' ? `<button class="btn sec" data-a="sigueprueba">Seguir la prueba como ${e(M.genero(gp, M.nivel(gp).cargo))}</button>` : ''}<div class="dos"><button class="btn sec" data-a="prueba" data-v="2">Probar la presidencia</button><button class="btn sec" data-a="prueba" data-v="1">Probar la alcaldía de Lima</button></div><small>Empieza de cero en ese cargo. Tu partida guardada no cambia.</small></div>` : ''}
       <h3>Elige tu distrito</h3>${eligeDistrito()}<p id="resena">${e(elegido().t)}</p>
       <label class="campo" for="nombre">Tu nombre<input id="nombre" maxlength="22" autocomplete="off" placeholder="Como saldrá en la cédula" value="${e(cuadro.nombre)}" aria-describedby="falta-nombre"><small id="falta-nombre" role="alert"></small></label>
       <div class="perfiles" role="group" aria-label="Perfil">${C.PERFILES.map(p => `<button type="button" data-p="${p.id}" aria-pressed="${p.id === cuadro.perfil}"><b>${p.n}</b>${p.t}</button>`).join('')}</div>
       <div class="pie"><button class="btn" data-a="ya">Empezar campaña</button></div><p class="creditos">${$('credito').innerHTML}</p>`, {
-      logros: () => LG.abre(), ranking: () => LG.ranking(), prueba: v => prueba(+v), sigueprueba: () => { s = gp; $('juego').classList.remove('inicio'); entra(); },
+      cuenta: () => CU.abre(), logros: () => LG.abre(), ranking: () => LG.ranking(), prueba: v => prueba(+v), sigueprueba: () => { s = gp; $('juego').classList.remove('inicio'); entra(); },
       sigued: () => { s = gd; $('juego').classList.remove('inicio'); entra(); },
       sigue: () => { s = g; $('juego').classList.remove('inicio'); entra(); },
       ya: async () => { if (!nombreListo()) return; const N = elegido(); ocupado = true; const ok = await traeDistrito(N); ocupado = false; if (!ok) return sinMapa(N); s = M.nuevo({ dist: N.fuente, nombre: cuadro.nombre.trim().replace(/\s+/g, ' '), perfil: cuadro.perfil, modo: cuadro.modo, seed: Date.now() % 2147483647 }); promesa(); }
@@ -407,7 +411,7 @@
     const promesa = `<p class="nota ${zp.q[pr.dim] >= pr.meta ? '' : 'mal'}">Tu promesa: ${e(pr.n)}. Va en ${Math.round(zp.q[pr.dim])} de ${pr.meta}.</p>`;
     if (tab === 'lugares') { h = 'Lugares'; c = `<p>Entra a un lugar para ver cómo vive la gente alrededor.</p><div class="lista">${publicos().map((l, i) => `<button class="fila" data-a="lugar" data-v="${i}"><span class="ico" style="background:var(--mar)">${ico(TIPO[l.tipo][0])}</span><span><b>${e(l.n)}</b><small>${e(M.zdef(s, l.z).n)}</small></span></button>`).join('')}</div>${botonCalles()}`; }
     if (tab === 'mas') { h = 'Más'; c = `<div class="lista">${filaRev()}${GU.on() ? [['anio', 'moneda', 'Presupuesto', M.GD.tocaPIA(s) ? 'Toca votar el del próximo año' : 'Partidas del año'], ['metas', 'meta', 'Plan de gobierno', `${M.GD.metas(s).filter(m => m.ok).length} de ${DETALLE.CUANTAS} metas van bien`], ...(GU.mesa ? [['mesa', 'mesa', GU.mesa, `${M.GD.acuerdos(s)} de ${s.zonas.length} zonas con acuerdo`]] : []), ['zonas', 'zonas', 'Zonas', 'Cómo está cada una y qué construir']].map(([k, i, n, d]) => `<button class="fila" data-a="tab" data-v="${k}"><span class="ico" style="background:var(--mar)">${ico(i)}</span><span><b>${n}</b><small>${d}</small></span></button>`).join('') : ''}<button class="fila" data-a="tab" data-v="ingresos"><span class="ico" style="background:var(--mar)">${ico('moneda')}</span><span><b>Ingresos</b><small>${M.gestiones(s).some(g => g.libre) ? 'Puedes conseguir más dinero' : 'De dónde sale tu dinero'}</small></span></button>${filaBandeja()}${filaRival()}<button class="fila ${s.mocion ? 'accidente' : ''}" data-a="concejo"><span class="ico" style="background:var(--mar)">${ico('voto')}</span><span><b>${s.mocion ? 'Moción de vacancia' : grupo()}</b><small>${s.mocion ? `Necesitas ${M.vaca(s)}% de apoyo y tienes ${Math.round(s.con)}%` : (v => `${v.favor} de ${v.n} están contigo${s.cj.b.some(b => b.deb) ? '. Tienes un compromiso pendiente' : ''}`)(M.votos(s))}</small></span></button>
-      ${N.id === 'distrito' ? `<button class="fila" data-a="tab" data-v="lugares"><span class="ico" style="background:var(--mar)">${ico('arbol')}</span><span><b>Lugares</b><small>Visita parques, mercados y más</small></span></button>` : ''}<button class="fila ${alerta() ? 'accidente' : ''}" data-a="tab" data-v="oscuro"><span class="ico" style="background:#191523">${ico('sobre')}</span><span><b>Bajo la mesa</b><small>${alerta() ? 'Alguien está por hablar' : s.osc.tot ? `Tienes ${M.soles(s, s.osc.din)} escondidos` : 'Lo que nadie debería saber'}</small></span></button><button class="fila" data-a="logros"><span class="ico" style="background:var(--rojo)">${LG.ico('trofeo')}</span><span><b>Logros y ranking</b><small>Tienes ${LG.cuantos()} logros</small></span></button></div>${promesa}${N.id === 'distrito' ? '' : botonCalles()}`; }
+      ${N.id === 'distrito' ? `<button class="fila" data-a="tab" data-v="lugares"><span class="ico" style="background:var(--mar)">${ico('arbol')}</span><span><b>Lugares</b><small>Visita parques, mercados y más</small></span></button>` : ''}<button class="fila ${alerta() ? 'accidente' : ''}" data-a="tab" data-v="oscuro"><span class="ico" style="background:#191523">${ico('sobre')}</span><span><b>Bajo la mesa</b><small>${alerta() ? 'Alguien está por hablar' : s.osc.tot ? `Tienes ${M.soles(s, s.osc.din)} escondidos` : 'Lo que nadie debería saber'}</small></span></button><button class="fila" data-a="logros"><span class="ico" style="background:var(--rojo)">${LG.ico('trofeo')}</span><span><b>Logros y ranking</b><small>Tienes ${LG.cuantos()} logros</small></span></button>${CU.fila()}</div>${promesa}${N.id === 'distrito' ? '' : botonCalles()}`; }
     if (['calle', 'anio', 'metas', 'mesa'].includes(tab)) { h = GU.TAB[tab][0]; c = GU.TAB[tab][1](); }
     if (tab === 'oscuro') { h = 'Bajo la mesa'; c = tabOscuro(turno); }
     if (tab === 'obras') { h = 'Obras'; c = listaObras(); }
@@ -416,7 +420,7 @@
     if (tab === 'gasto') { h = 'Equipo'; c = tabEquipo(turno); }
     pon(`<h2>${h}</h2>${c}`, {
       ...GU.acc,
-      logros: () => LG.abre(), ranking: () => LG.ranking(), tab: t => { tab = t; agenda(); }, zona, concejo, rival, revocatoria, bandeja, invitacion, todas, verobra, pav: z => pavimentar(z), luz: z => AM.luz(z), tubo: z => AM.tubo(z), cuida: u => { const a = M.foto(s), r = M.cuida(s, +u); if (!r) return; SONIDO.toca('logro'); const y = panel.scrollTop; refresca(); animaHud(M.cambios(s, a, M.foto(s))); agenda(); panel.scrollTop = y; }, cobrar, turbio: v => trampa(v), calla: u => trampa('calla', +u), lugar: i => lugar(+i), calles: () => { VIDA.activa(!VIDA.on); agenda(); }, plan: v => { M.gasta(s, +v[0], +v[1]); guarda(); const y = panel.scrollTop; agenda(); panel.scrollTop = y; }, informe, cambia, gestion,
+      cuenta: () => CU.abre(), logros: () => LG.abre(), ranking: () => LG.ranking(), tab: t => { tab = t; agenda(); }, zona, concejo, rival, revocatoria, bandeja, invitacion, todas, verobra, pav: z => pavimentar(z), luz: z => AM.luz(z), tubo: z => AM.tubo(z), cuida: u => { const a = M.foto(s), r = M.cuida(s, +u); if (!r) return; SONIDO.toca('logro'); const y = panel.scrollTop; refresca(); animaHud(M.cambios(s, a, M.foto(s))); agenda(); panel.scrollTop = y; }, cobrar, turbio: v => trampa(v), calla: u => trampa('calla', +u), lugar: i => lugar(+i), calles: () => { VIDA.activa(!VIDA.on); agenda(); }, plan: v => { M.gasta(s, +v[0], +v[1]); guarda(); const y = panel.scrollTop; agenda(); panel.scrollTop = y; }, informe, cambia, gestion,
       paga: () => { const a = M.foto(s); if (!M.paga(s)) return; SONIDO.toca('logro'); const l = M.cambios(s, a, M.foto(s)), y = panel.scrollTop; refresca(); animaHud(l); agenda(); panel.scrollTop = y; },
       plazo: () => { const a = M.foto(s); if (!M.pidePlazo(s)) return; SONIDO.toca('mensaje'); const l = M.cambios(s, a, M.foto(s)), y = panel.scrollTop; refresca(); animaHud(l); agenda(); panel.scrollTop = y; }
     }); dibujaBarra(); const calle = eraCalle; if (ponVista('tab')) MAPA.encuadra(700, true); eraCalle = enCalle(); if (eraCalle || calle) { hud(); pinta(); }
@@ -769,7 +773,7 @@
       <div class="pie"><button class="btn" data-a="n">Jugar otra vez</button></div>`, {
       logros: () => LG.abre(), ranking: () => LG.ranking(),
       ver: i => RESUMEN.abre(s, s.tray[+i]),
-      n: async () => { try { localStorage.removeItem(clave()); } catch { } cuadro.dist = s.dist; s = null; ponVista(''); hud(); inicio(); margen(); fondo(); }
+      n: async () => { try { localStorage.removeItem(CUENTA.k(clave())); } catch { } if (ranura()) CUENTA.cambio(ranura()); cuadro.dist = s.dist; s = null; ponVista(''); hud(); inicio(); margen(); fondo(); }
     });
     RESUMEN.carrera(panel.querySelector('.tarjeta'), s, finTxt()).catch(x => console.warn(x));
     const resumen = () => { if (u && u.m && !u.visto) { u.visto = true; guarda(); RESUMEN.abre(s, u); } };
@@ -782,6 +786,7 @@
   // ---------- arranque ----------
   async function fondo() { try { MAPA.marca([]); MAPA.cuadras([]); const N = elegido(); await MAPA.abre(N); if (N !== elegido()) return; MAPA.vias([]); if (!s) MAPA.pinta(Object.fromEntries(N.zonas.map(z => [z.id, M.calidad({ ni: 0, dist: N.fuente }, { id: z.id, q: z.q })]))); } catch (x) { console.warn(x); } MAPA.encuadra(undefined, true); }
   async function arranca(d) {
+    if (CUENTA.activa && !(d && d.s)) await CUENTA.trae(4000);          // si seguiste en otro equipo, primero llega esa partida
     if (typeof maplibregl === 'undefined') globalThis.maplibregl = {}; MAPA.init('mapa', zona);
     for (const n of C.NIVELES.slice(1)) { M.lugares[n.fuente] = {}; for (const z of n.zonas) M.lugares[n.fuente][z.id] = { sitio: z.s.map(x => [x[0], [x[1], x[2]]]) }; }
     if (d && d.s) { s = M.migra(d.s); entra(); } else { inicio(); margen(); fondo(); }

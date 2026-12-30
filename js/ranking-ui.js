@@ -6,8 +6,8 @@
   g.RANKINGUI = J => {
     const e = J.e, azar = () => [...crypto.getRandomValues(new Uint8Array(16))].map(x => x.toString(16).padStart(2, '0')).join('');
     // id: clave secreta de este navegador, para que nadie más cambie tus puntajes. q: cómo te ven los demás. env: lo ya enviado por tabla.
-    let R = { id: azar(), q: '', apodo: '', env: {} }; try { const x = JSON.parse(localStorage.getItem(CLAVE)); if (x && x.id && x.env) R = x; } catch { }
-    const guarda = () => { try { localStorage.setItem(CLAVE, JSON.stringify(R)); } catch { } }, marca = t => { const x = J.D.m[t]; return x && x.v === L.VERSION ? x : null; }, falta = t => { const x = marca(t); return x && x.x && !(R.env[t] >= x.puntos) ? x : null; };
+    let R = { id: azar(), q: '', apodo: '', env: {} }; try { const x = JSON.parse(localStorage.getItem(CUENTA.k(CLAVE))); if (x && x.id && x.env) R = x; } catch { }
+    const guarda = () => { try { localStorage.setItem(CUENTA.k(CLAVE), JSON.stringify(R)); } catch { } }, marca = t => { const x = J.D.m[t]; return x && x.v === L.VERSION ? x : null; }, falta = t => { const x = marca(t); return x && x.x && !(R.env[t] >= x.puntos) ? x : null; };
     async function llama(url, body) {
       const r = await fetch(url, { ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(12000) }), x = await r.json(); if (!r.ok) throw Object.assign(Error(x.error || 'El ranking no está disponible ahora.'), { codigo: r.status, campo: x.campo, propio: true }); return x;
     }
@@ -52,6 +52,6 @@
         v.preventDefault(); b.disabled = true; dice.hidden = true; const n = pedido; try { await envia(t, f.querySelector('input').value); if (n === pedido && caja.isConnected) trae(caja); pendientes(); } catch (z) { b.disabled = false; dice.hidden = false; dice.textContent = z.propio ? z.message : 'No se pudo enviar. Revisa tu conexión y vuelve a intentar.'; if (z.campo) f.querySelector('input').focus(); }
       });
     }
-    return { dibuja, pendientes, tabla: (s, x) => L.tabla(x, s.dist), get R() { return R; } };
+    return { dibuja, pendientes, relee: () => { try { const x = JSON.parse(localStorage.getItem(CUENTA.k(CLAVE))); if (x && x.id && x.env) R = x; } catch { } }, tabla: (s, x) => L.tabla(x, s.dist), get R() { return R; } };
   };
 })(globalThis);
