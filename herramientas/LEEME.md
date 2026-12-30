@@ -36,4 +36,10 @@ Los scripts de `satelite/` se corren en orden, dentro de esa carpeta (`pip insta
 2. `python3 celdas.py <carpeta del juego> cuadros2 C "$(cat cajas.json)"` y luego `python3 cierra.py <carpeta del juego> cuadros2` los agregan a `datos/ciudad/`.
 3. `python3 fotos_peru.py <carpeta del juego>/datos` hace las fotos satelitales del Perú y de las ciudades, y las anota en `satelite.json` (necesita además `rasterio scipy pillow`).
 
-Para agregar una ciudad, ponla en la lista `C` de `ciudades.py` y en `CIU` de `fotos_peru.py`.
+Para agregar una ciudad, ponla en la lista `C` de `ciudades.py` y en `CIU` de `fotos_peru.py`, y repite lo de abajo.
+
+### Relieve, semáforos y sentido de las avenidas
+
+1. `python3 relieve.py <carpeta del juego>` crea `datos/alturas/` (16 MB) a partir de Terrain Tiles, para todos los cuadros de `datos/ciudad/lista.json`. Necesita `numpy scipy pillow`.
+2. `python3 semaforos.py`, donde esté `cajas.json`, baja los semáforos de Lima y las ciudades a `semaforos.json`.
+3. `python3 vida_ciudad.py <carpeta del juego> semaforos.json` crea `datos/ciudad/vida.json`.

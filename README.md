@@ -59,10 +59,17 @@ Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chr
 | `js/agua.js` | Qué casas de los cerros no tienen agua, hasta dónde baja desde el reservorio y por dónde va la tubería. |
 | `js/comedores.js` | Los comedores, los minutos de viaje por las calles y qué parada conviene. |
 | `js/reclamos.js` | Los reclamos que crecen: cómo cambia un problema cuando ya es protesta y qué dice la portada. Cuándo vuelven se decide en `cierra`, en `js/motor.js`. |
+| `js/detalle.js` | Textos y números de la Gestión detallada: metas, etapas, unidades, asesores, convenios. |
+| `js/gestion.js` | Las reglas de la Gestión detallada. `motor.js` la llama donde ese modo cambia algo. |
+| `js/gestion-ui.js` | Las pantallas propias de la Gestión detallada. |
+| `js/cargos.js` | Textos y números de la Gestión detallada en Lima y en la presidencia. |
+| `js/altos.js` | Reglas que solo existen en esos dos cargos: acuerdos, ATU, censura, Senado y emergencia. |
+| `js/altos-ui.js` | Sus pantallas. |
 | `js/amano.js` | La pantalla de las obras que se trazan en el mapa, menos pavimentar, que está en `ui.js`. |
 | `js/mapa.js` | El dibujo del mapa. |
 | `js/ciudad.js` | La ciudad en 3D: casas, techos, tanques, sombras y árboles. Baja de `datos/ciudad/` y dibuja solo lo que está cerca de lo que miras. Los nombres de calles y lugares están en `js/mapa.js` (`letras`). |
-| `js/vida.js` | Vehículos, semáforos, personas y accidentes en 3D sobre el mapa. |
+| `js/altura.js` | El relieve: baja la altura real del suelo de `datos/alturas/`, levanta los cerros y dice a qué altura va cada casa, árbol, auto y persona. |
+| `js/vida.js` | Vehículos, semáforos, personas y accidentes en 3D sobre el mapa. En Lima y el Perú las calles salen de los cuadros de la ciudad, y el sentido de las avenidas y los semáforos, de `datos/ciudad/vida.json`. |
 | `js/ceremonia.js` | La juramentación al asumir cada cargo y las inauguraciones. |
 | `js/crisis.js` | Los textos y números de las crisis. Cuándo salen se decide en `js/motor.js` (`abreCrisis`, `planeaCrisis`). |
 | `js/escenas.js` | Los dibujos animados de cada crisis. El movimiento está al final de `estilo.css`. |
@@ -87,14 +94,44 @@ Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chr
 | `servidor.js` | El servidor local de `npm start`. |
 | `datos/` | Mapas ya procesados. |
 | `herramientas/` | Scripts de Python que generaron `datos/` desde Overture Maps. |
+| `pruebas/detalle.js` | Juega mandatos de la Gestión detallada: `node pruebas/detalle.js comas 100`. |
 | `pruebas/simular.js` | Juega miles de partidas para medir la dificultad: `npm run simular`, o `node pruebas/simular.js comas` para un solo distrito. |
 | `pruebas/respuestas.js` | Comprueba que cada respuesta del debate tenga su animación: `node pruebas/respuestas.js`. Córrela si cambias un texto de `armaDebate`. |
 | `pruebas/oscuro.js` | Comprueba las reglas del lado oscuro: `node pruebas/oscuro.js`. |
 | `pruebas/deudas.js` | Comprueba las reglas de deudas y quiebra: `node pruebas/deudas.js`. |
 
-## Gestión detallada (pendiente)
+## Gestión detallada
 
-Las reglas ya se calculan por mes. En `js/motor.js`, `MODOS.detallada` define turnos de un mes. Falta escribir más problemas y decisiones para llenar 48 meses y poner el selector de modo en el inicio.
+Se elige en el inicio, al lado de la Carrera rápida. Cada modo guarda su partida aparte. Los tres cargos se juegan mes a mes: 48 meses en el distrito, 48 en Lima y 60 en la presidencia (julio de 2036 a junio de 2041). Una partida vieja que ya estaba en Lima o en la presidencia termina ese cargo por años.
+
+- **Presupuesto del año.** Hay una partida para obras y otra para vecinos. En diciembre armas la del año siguiente y la vota el concejo. Mover dinero entre partidas es libre dos veces al año; después cuesta apoyo. Si gastas menos de la mitad del dinero para obras, pierdes aprobación.
+- **Obras por etapas.** Expediente, terreno, licitación, construcción y entrega. Se pagan mientras avanzan. Un mal expediente trae adicionales, fallas o una constructora que se va.
+- **Servicios en la calle.** Patrullas, camiones y cuadrillas que se reparten por zona, a mano o solos. La cantidad depende del gasto en ese servicio.
+- **Reuniones.** Tienes dos por mes para reclamos y gestiones de dinero. Lo demás lo puede atender tu equipo, bien o mal según su capacidad.
+- **Plan de gobierno.** Eliges cuatro metas al empezar y se cobran al terminar.
+- **Calendario.** Audiencia de rendición en mayo y setiembre, presupuesto participativo en junio, comedores en agosto, presupuesto en diciembre.
+- **Convenios.** Policía, Lima, distritos vecinos, ciudad hermana y cooperación técnica.
+
+Solo en Lima:
+
+- **Acuerdos con alcaldes.** Uno por zona: patrullas, obras a medias o cuadrillas. Firman por tu aprobación, por dinero o por una obra prometida.
+- **Directorio de la ATU.** Sesiona en febrero, julio y octubre. Son 8 votos y necesitas 5.
+
+Solo en la presidencia:
+
+- **Gabinete.** Las decisiones necesitan la firma de un ministro. Los técnicos no firman lo que sube mucho tu riesgo legal. Los diputados pueden censurar a un ministro: lo defiendes, renuncia o te juegas todo el gabinete.
+- **Presupuesto.** Lo envías al Congreso en agosto y lo vota en noviembre. Si no lo vota, rige por decreto.
+- **Senado.** Aprueba tratados, viajes y la prórroga de una emergencia.
+- **Regiones.** Acuerdos con gobernadores y Consejo de Estado Regional en abril.
+- **Disolver la Cámara de Diputados.** Solo si cayeron dos gabinetes por su voto, y nunca en el último año.
+
+Dificultad (60 mandatos por estilo): puede postular desde Lima quien decide bien en 90% y quien acierta 6 de cada 10 en 57%. Termina la presidencia 65% y 23%. Prueba: `node pruebas/detalle.js lima 60` o `pais 60`.
+
+Son supuestos del juego: que el Senado tiene la misma mezcla de bancadas que Diputados, cuándo un ministro se niega a firmar, qué pide cada voto de la ATU y que 3 de los 4 votos municipales son de Lima.
+
+Los textos y números están en `js/detalle.js` y `js/cargos.js`, las reglas en `js/gestion.js` y `js/altos.js`, y las pantallas en `js/gestion-ui.js` y `js/altos-ui.js`. Dificultad: `node pruebas/detalle.js comas 100`. Quien decide bien puede postular a Lima en 75 a 97% de las partidas; quien acierta 6 de cada 10 veces, en 42 a 78%; al azar, casi nunca.
+
+Los plazos, costos y puntos son números de juego. Es real quién aprueba qué, el calendario y las etapas. Que el alcalde mueva dinero entre partidas dos veces al año sin el concejo es una regla del juego.
 
 ## Qué es real y qué no
 

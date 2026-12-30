@@ -16,7 +16,7 @@
     try {
       map = new maplibregl.Map({ container: el, attributionControl: false, center: [-77.008, -12.192], zoom: 12.2, pitch: 48, bearing: -18, maxPitch: 65, minZoom: 2.5, maxZoom: 19, antialias: true,
         style: { version: 8, sources: {}, layers: [{ id: 'fondo', type: 'background', paint: { 'background-color': '#eadcbf' } }] } });
-      vivo = true; const lejos = () => el.classList.toggle('lejos', nivel === 'distrito' ? map.getZoom() < 13.3 : map.getZoom() < 5.4); map.on('zoom', lejos); map.on('idle', lejos); map.on('moveend', sigueCiudad); listo = new Promise(r => map.once('load', r)); map.on('styleimagemissing', e => dibujaNombre(e.id)); map.on('error', e => /abort/i.test(e.error && e.error.message) || console.warn('mapa', e.error && e.error.message));
+      vivo = true; ALTURA.inicia(map); const lejos = () => el.classList.toggle('lejos', nivel === 'distrito' ? map.getZoom() < 13.3 : map.getZoom() < 5.4); map.on('zoom', lejos); map.on('idle', lejos); map.on('moveend', () => { relieve(); sigueCiudad(); }); map.on('render', ALTURA.apoya); listo = new Promise(r => map.once('load', r)); map.on('styleimagemissing', e => dibujaNombre(e.id)); map.on('error', e => /abort/i.test(e.error && e.error.message) || console.warn('mapa', e.error && e.error.message));
       map.on('click', e => { if (modo) return modo.punto ? modo.punto([e.lngLat.lng, e.lngLat.lat], 78271.5 * Math.cos(e.lngLat.lat * Math.PI / 180) / 2 ** map.getZoom()) : tocaCuadra(e.point, true); const c = ['zonas', 'miembros'].filter(l => map.getLayer(l)); if (!c.length) return; const f = map.queryRenderedFeatures(e.point, { layers: c })[0]; if (f && f.properties.id && f.properties.id !== 'morro') alTocar(f.properties.id); });
       escuchaPincel();
     } catch (e) { vivo = false; el.classList.add('sinmapa'); console.warn('Sin WebGL', e.message); }
@@ -93,7 +93,7 @@
   const src = (id, d) => map.getSource(id) ? map.getSource(id).setData(d) : map.addSource(id, { type: 'geojson', data: d, tolerance: .2 });
   function limpia() {
     modo = null; firmaCu = ''; clearInterval(relojCu);
-    if (g.VIDA) VIDA.para(); if (map.getLayer('vida')) map.removeLayer('vida'); CIUDAD.quita();      // getStyle() no lista las capas propias
+    if (g.VIDA) VIDA.para(); if (map.getLayer('vida')) map.removeLayer('vida'); CIUDAD.quita(); ALTURA.quita();      // getStyle() no lista las capas propias
     for (const l of map.getStyle().layers.slice().reverse()) if (l.id !== 'fondo') map.removeLayer(l.id);
     for (const s of Object.keys(map.getStyle().sources)) map.removeSource(s);
     marcas.forEach(m => m.remove()); marcas = []; Object.values(rotulos).forEach(r => r.m.remove()); rotulos = {};
@@ -101,6 +101,8 @@
   function capaFill(id, geo, col, op = 1) { if (!geo || !(geo.coordinates || geo.geometries || []).length) return; src(id, F(geo)); map.addLayer({ id, type: 'fill', source: id, paint: { 'fill-color': col, 'fill-opacity': op } }); }
   const esc = (a, b) => ['interpolate', ['exponential', 1.6], ['zoom'], 11, a, 17, b];
 
+  // Las sombras de los cerros van sobre el suelo y debajo de las calles; de lejos, la foto ya trae las suyas
+  const LADERA = () => ({ 'hillshade-exaggeration': cerca(.12, .5) });
   const LL = { 'line-cap': 'round', 'line-join': 'round' };
   function capasCiudad() {
     const de = cerca(0, 1);
@@ -131,7 +133,7 @@
     src('zonas', FC(d.zonas)); map.addLayer({ id: 'zonas', type: 'fill', source: 'zonas', paint: { 'fill-color': '#fff', 'fill-opacity': cerca(['match', ['get', 'id'], 'morro', 0, .22], ['match', ['get', 'id'], 'morro', 0, .1]) } });
     if (d.agua) { capaFill('agua', d.agua, '#3aa0b8'); if (map.getLayer('agua')) map.setPaintProperty('agua', 'fill-opacity', de); }
     if (d.rio) { src('rio', F({ type: 'MultiLineString', coordinates: d.rio })); map.addLayer({ id: 'rio', type: 'line', source: 'rio', paint: { 'line-color': '#5fa3b0', 'line-width': esc(1, 6), 'line-opacity': de } }); }
-    const { L } = capasCiudad();
+    ALTURA.sombras(undefined, LADERA()); const { L } = capasCiudad();
     // Red del propio distrito: solo se pinta mientras se eligen calles
     src('calles', FC(d.calles)); const w = (a, b) => ['interpolate', ['exponential', 1.6], ['zoom'], 11, ['match', ['get', 'k'], 0, 2.6 * a, 1, 2 * a, 2, 1.4 * a, 3, .9 * a, .25 * a], 17, ['match', ['get', 'k'], 0, 22 * b, 1, 18 * b, 2, 14 * b, 3, 12 * b, 9 * b], 20, ['match', ['get', 'k'], 0, 176 * b, 1, 144 * b, 2, 112 * b, 3, 96 * b, 72 * b]];
     map.addLayer({ id: 'borde', type: 'line', source: 'calles', layout: L, filter: ['<', ['get', 'k'], 4], paint: { 'line-color': '#a8a196', 'line-width': w(1.5, 1.15) } });
@@ -142,8 +144,8 @@
     map.addLayer({ id: 'elegida', type: 'line', source: 'zonas', filter: ['==', ['get', 'id'], ''], paint: { 'line-color': '#ffc933', 'line-width': 4 } });
     src('distrito', FC([d.distrito])); map.addLayer({ id: 'distrito', type: 'line', source: 'distrito', paint: { 'line-color': '#fff', 'line-width': 2.6 } });
     for (const z of N.zonas) { const f = d.zonas.find(f => f.properties.id === z.id); rotulo(z.id, z.n, f.properties.c); }
-    const sigue = () => cual === N.fuente && datos === d; letras();
-    CIUDAD.pon(map, d, () => ['luz-halo', 'noche', 'lzonas'].find(i => map.getLayer(i)), llega).then(() => { if (sigue() && modo) CIUDAD.aclara(.22); }).catch(e => console.warn('ciudad', e.message))
+    const sigue = () => cual === N.fuente && datos === d; letras(); ALTURA.pon();
+    CIUDAD.pon(map, d, () => 'nombres0', llega).then(() => { if (sigue() && modo) CIUDAD.aclara(.22); }).catch(e => console.warn('ciudad', e.message))
       .then(() => g.VIDA && sigue() && VIDA.inicia(map, d, N.fuente, () => pad, sigue)).catch(e => console.warn('calles', e.message)).then(() => { if (sigue()) for (const l of NOMBRES) if (map.getLayer(l)) map.moveLayer(l); });
   }
   // Llegaron o se soltaron cuadros de la ciudad: actualiza el suelo, los usos, las calles y los lugares
@@ -180,7 +182,7 @@
     src('tierra', FC(v.concat(pais ? [] : p.filter(f => !['Lima', 'Callao'].includes(f.properties.n))))); map.addLayer({ id: 'tierra', type: 'fill', source: 'tierra', paint: { 'fill-color': '#1b3b36', 'fill-opacity': cerca(pais ? .8 : .5, 0) } });
     // Al acercarse, la foto detallada del distrito o de la ciudad que se mira, y encima la ciudad en 3D
     foto('foto', FT.lima, 'datos/satelite-lima.webp'); map.setPaintProperty('foto', 'raster-opacity', pais ? ['interpolate', ['linear'], ['zoom'], 8.6, 0, 9.6, 1] : 1); lugarFoto = 'lima'; fotos = FT;
-    for (const s of ['suelo', 'usos', 'vias', 'lugares']) src(s, FC([])); map.addLayer({ id: 'suelo', type: 'fill', source: 'suelo', paint: { 'fill-color': '#d3e2ac', 'fill-opacity': cerca(0, 1), 'fill-antialias': false } }); capasCiudad();
+    for (const s of ['suelo', 'usos', 'vias', 'lugares']) src(s, FC([])); map.addLayer({ id: 'suelo', type: 'fill', source: 'suelo', paint: { 'fill-color': '#d3e2ac', 'fill-opacity': cerca(0, 1), 'fill-antialias': false } }); ALTURA.sombras(undefined, LADERA()); map.setLayerZoomRange('ladera', 10, 24); capasCiudad();
     src('miembros', FC(fs)); map.addLayer({ id: 'miembros', type: 'fill', source: 'miembros', paint: { 'fill-color': '#fff', 'fill-opacity': cerca(.36, .05) } });
     map.addLayer({ id: 'lmiembros', type: 'line', source: 'miembros', paint: { 'line-color': '#fff', 'line-width': 1, 'line-opacity': cerca(.55, .3) } });
     src('limites', FC(lz[N.fuente].map(b => F(b)))); map.addLayer({ id: 'limites', type: 'line', source: 'limites', paint: { 'line-color': '#fff', 'line-width': 2.4, 'line-opacity': cerca(.95, .5) } });
@@ -188,6 +190,8 @@
     for (const z of N.zonas) rotulo(z.id, z.n, [z.s.reduce((a, x) => a + x[1], 0) / z.s.length, z.s.reduce((a, x) => a + x[2], 0) / z.s.length]);
   }
   // En Lima y el Perú la ciudad 3D se arma alrededor de donde se mira: al ir lejos se cambia de centro, para que las casas no se corran de su sitio
+  // El relieve se prende al acercarse: de lejos no se nota y cuesta más
+  function relieve() { if (!vivo || !nivel || nivel === 'distrito' || !map.getSource('miembros')) return; const z = map.getZoom(); if (z > 11.2) ALTURA.pon(); else if (z < 10.8) ALTURA.quita(); }
   let cx = null, fotos = null, lugarFoto = '';
   function sigueCiudad() {
     if (!vivo || !nivel || nivel === 'distrito' || !map.getSource('miembros')) return; const c = map.getCenter(), z = map.getZoom();
@@ -197,7 +201,8 @@
       if (q && q[0] !== lugarFoto) { lugarFoto = q[0]; map.getSource('foto').updateImage({ url: new URL(`datos/${dis(q[0]) ? q[0] + '-satelite' : 'satelite-' + q[0]}.webp`, location.href).href, coordinates: esquinas(q[1]) }); }
     }
     if (z < CIUDAD.DESDE - .4) return; if (cx && Math.hypot((c.lng - cx[0]) * 108.8, (c.lat - cx[1]) * 110.6) < 9) return;
-    cx = [c.lng, c.lat]; CIUDAD.quita(); llega([]); CIUDAD.pon(map, { meta: { caja: [cx, cx] }, zonas: [] }, () => 'miembros', llega).catch(e => console.warn('ciudad', e.message));
+    const O = cx = [c.lng, c.lat], sigue = () => cx === O && !!map.getSource('miembros'); let l = []; if (g.VIDA) VIDA.para(); if (map.getLayer('vida')) map.removeLayer('vida'); CIUDAD.quita(); llega([]);
+    CIUDAD.pon(map, { meta: { caja: [cx, cx] }, zonas: [] }, () => 'nombres0', x => { l = x; llega(x); if (g.VIDA) VIDA.cuadros(x); }).then(() => g.VIDA && sigue() && VIDA.ciudad(map, O, () => pad, sigue)).then(() => sigue() && g.VIDA && VIDA.cuadros(l)).catch(e => console.warn('ciudad', e.message));
   }
   function rotulo(id, n, pos) {
     const el = document.createElement('button'); el.type = 'button'; el.className = 'rotulo'; el.setAttribute('aria-label', n); el.append(Object.assign(document.createElement('span'), { textContent: n }), document.createElement('b'));
@@ -254,10 +259,12 @@
     map.getSource('nuevas').setData(FC(l.flatMap(o => { const v = ((datos.sitios[o.z] || {}).via || []).find(x => x[0] === o.lugar); return v ? [F({ type: 'MultiLineString', coordinates: v[2] }, { e: o.lista ? 'lista' : 'obra' })] : []; })));
   }
   const elige = id => vivo && map.getLayer('elegida') && map.setFilter('elegida', ['==', ['get', 'id'], id || '']);
-  function vuela(pos) { if (vivo && pos) map[quieto() ? 'easeTo' : 'flyTo']({ center: pos, padding: { top: 0, left: 0, right: 0, bottom: 0 }, offset: [(pad.left - pad.right) / 2, (pad.top - pad.bottom) / 2], zoom: 15.6, ...(nivel === 'distrito' ? {} : { pitch: innerWidth <= 860 ? 46 : 50, bearing: -24 }), duration: quieto() ? 0 : nivel === 'distrito' ? 1100 : 2400 }); }
+  function vuela(pos) { if (vivo && pos && map.getSource('miembros')) ALTURA.pon(); if (vivo && pos) map[quieto() ? 'easeTo' : 'flyTo']({ center: pos, padding: { top: 0, left: 0, right: 0, bottom: 0 }, offset: [(pad.left - pad.right) / 2, (pad.top - pad.bottom) / 2], zoom: 15.6, ...(nivel === 'distrito' ? {} : { pitch: innerWidth <= 860 ? 46 : 50, bearing: -24 }), duration: quieto() ? 0 : nivel === 'distrito' ? 1100 : 2400 }); }
   function entra(pos) { if (vivo && pos) map[quieto() ? 'jumpTo' : 'flyTo']({ center: pos, padding: { top: 0, left: 0, right: 0, bottom: 0 }, offset: [(pad.left - pad.right) / 2, (pad.top - pad.bottom) / 2], zoom: innerWidth <= 860 ? 17.9 : 18.5, pitch: 54, duration: 2200 }); }
   function votos(l) { if (!vivo || !map.getLayer('miembros')) return; map.setPaintProperty('miembros', 'fill-opacity', .72); map.setPaintProperty('miembros', 'fill-color', l.length ? ['match', ['get', 'n'], ...l.flatMap(x => [x.n, x.v > 50 ? (x.v > 58 ? '#c2185b' : '#e8629a') : (x.v < 42 ? '#4b5f6b' : '#8b9ca6')]), '#fff6e2'] : '#fff6e2'); }
   function salta(id, txt, bueno) { const r = rotulos[id]; if (!r) return; const m = document.createElement('em'); m.textContent = txt; m.className = bueno ? 'gana' : 'pierde'; if (!bueno) m.classList.add('cae'); r.el.append(m); setTimeout(() => m.remove(), 3200); }
   const rotulosVisibles = v => { for (const k in rotulos) rotulos[k].el.hidden = !v; };
-  g.MAPA = { recorre, lamina, centra, cuadras, asfalta, calles, elegidas, pincel: ponPincel, init, abre, pinta, marca, vias, vuela, entra, elige, votos, salta, encuadra, color, rotulosVisibles, margen: p => { pad = p; if (vivo) map.resize(); }, lee, get vivo() { return vivo; }, get map() { return map; } };
+  // Suma algo a la etiqueta de cada zona, como cuántas patrullas tiene. Sin `v`, lo quita.
+  function junto(v) { for (const k in rotulos) { const el = rotulos[k].el; let u = el.querySelector('u'); if (!v || !v[k]) { if (u) u.remove(); continue; } if (!u) { u = document.createElement('u'); el.append(u); } u.className = v[k].mal ? 'mal' : ''; u.innerHTML = v[k].html; } }
+  g.MAPA = { junto, recorre, lamina, centra, cuadras, asfalta, calles, elegidas, pincel: ponPincel, init, abre, pinta, marca, vias, vuela, entra, elige, votos, salta, encuadra, color, rotulosVisibles, margen: p => { pad = p; if (vivo) map.resize(); }, lee, get vivo() { return vivo; }, get map() { return map; } };
 })(globalThis);

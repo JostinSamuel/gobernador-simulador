@@ -1,5 +1,5 @@
 // node pruebas/simular.js  → juega miles de partidas con cinco estilos y muestra hasta dónde llegan
-require('../js/distritos.js'); require('../js/distritos-lima.js'); require('../js/contenido.js'); require('../js/rival.js'); require('../js/crisis.js'); require('../js/reclamos.js'); require('../js/causas.js'); require('../js/gerentes.js'); require('../js/ingresos.js'); require('../js/quiebra.js'); require('../js/oscuro.js'); require('../js/calles.js'); require('../js/postes.js'); require('../js/agua.js'); require('../js/comedores.js'); require('../js/motor.js'); const fs = require('fs'), M = MOTOR;
+require('../js/distritos.js'); require('../js/distritos-lima.js'); require('../js/contenido.js'); require('../js/rival.js'); require('../js/crisis.js'); require('../js/reclamos.js'); require('../js/causas.js'); require('../js/gerentes.js'); require('../js/ingresos.js'); require('../js/quiebra.js'); require('../js/oscuro.js'); require('../js/calles.js'); require('../js/postes.js'); require('../js/agua.js'); require('../js/comedores.js'); require('../js/detalle.js'); require('../js/cargos.js'); require('../js/altos.js'); require('../js/gestion.js'); require('../js/motor.js'); const fs = require('fs'), M = MOTOR;
 for (const d of CONTENIDO.DISTRITOS) {
   const c = JSON.parse(fs.readFileSync(`${__dirname}/../datos/${d.fuente}.json`)), L = M.lugares[d.fuente] = {};
   for (const z in c.sitios) { L[z] = {}; for (const k in c.sitios[z]) L[z][k] = c.sitios[z][k].map(x => [x[0], x[1]]); }
@@ -108,4 +108,4 @@ if (require.main === module) for (const d of process.argv[2] ? [process.argv[2]]
   console.log(e.padEnd(9), 'llega a:', niv.map((_, i) => Math.round(niv.slice(i).reduce((a, b) => a + b, 0) / N * 100) + '%').join(' '), '| aprob', ap.map((a, i) => p[i] ? Math.round(a / p[i]) : '-').join(' '), '| promesa', cu.map((a, i) => p[i] ? Math.round(a / p[i] * 100) + '%' : '-').join(' '), JSON.stringify(mot));
 }
 if (process.env.VERCRISIS) console.log(JSON.stringify(CR, null, 1));
-module.exports = { juega, CNT, CR };
+module.exports = { juega, CNT, CR, ev, val, W };

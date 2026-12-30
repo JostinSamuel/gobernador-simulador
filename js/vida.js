@@ -17,33 +17,50 @@
   try { on = localStorage.getItem('gobernanza-calles') !== 'no'; } catch { }
 
   // ---------- red de calles ----------
+  const plano = O => { const kx = 111320 * Math.cos(O[1] * Math.PI / 180), ky = 110600; return { O, kx, ky, m: p => [(p[0] - O[0]) * kx, (p[1] - O[1]) * ky], alt: (x, y) => ALTURA.en(O[0] + x / kx, O[1] + y / ky), Q: [], zonas: [], luces: [], parques: [] }; };
   function prepara(d, vida) {
-    const c = d.distrito.properties && d.meta.caja, O = [(c[0][0] + c[1][0]) / 2, (c[0][1] + c[1][1]) / 2], kx = 111320 * Math.cos(O[1] * Math.PI / 180), ky = 110600, m = p => [(p[0] - O[0]) * kx, (p[1] - O[1]) * ky];
-    const L = [], G = new Map(), T = 120, celda = (x, y) => Math.floor(x / T) * 100003 + Math.floor(y / T);
+    const c = d.meta.caja; D = plano([(c[0][0] + c[1][0]) / 2, (c[0][1] + c[1][1]) / 2]); const m = D.m;
+    const Q = grupo(), zonas = d.zonas.map(z => ({ id: z.properties.id, p: (z.geometry.type === 'MultiPolygon' ? z.geometry.coordinates : [z.geometry.coordinates]).map(q => q[0]) }));
     for (const f of d.calles) {
       const k = f.properties.k; if (f.properties.d !== 1 || k > 4) continue; const g = f.geometry, cs = g.type[0] === 'M' ? g.coordinates : [g.coordinates], se = vida.sentido[k] || [];
-      cs.forEach((l, j) => {
-        const p = l.map(m), s = [0]; for (let i = 1; i < p.length; i++) s.push(s[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
-        const n = L.length, o = { k, p, s, t: s[s.length - 1], se: se[j] || 0, n, altos: [] }; if (o.t < 8) return; L.push(o);
-        const xs = p.map(q => q[0]), ys = p.map(q => q[1]); o.b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-        const ya = new Set(); for (let i = 1; i < p.length; i++) { const N = Math.ceil((s[i] - s[i - 1]) / 60) || 1; for (let q = 0; q <= N; q++) { const x = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * q / N, y = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * q / N, c = celda(x, y); if (!ya.has(c)) { ya.add(c); G.has(c) ? G.get(c).push(n) : G.set(c, [n]); } } }
-      });
+      cs.forEach((l, j) => via(Q, k, l.map(m), se[j] || 0));
     }
-    const cerca = (x, y, r) => {                    // vías a menos de r metros: [{l, s, d}]
-      const v = new Set(), sal = []; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const n of G.get(celda(x + i * T, y + j * T)) || []) v.add(n);
+    D.Q = [Q]; D.zonas = zonas;
+    D.luces = semaforos(vida.semaforos); if (d.verde) D.parques = (d.verde.type === 'MultiPolygon' ? d.verde.coordinates : [d.verde.coordinates]).map(p => parque(p[0])).filter(Boolean);
+  }
+  // Un grupo de vías con su índice por celdas de 120 m. El distrito es un solo grupo; en Lima y el Perú hay uno por cuadro de la ciudad.
+  const T = 120, celda = (x, y) => Math.floor(x / T) * 100003 + Math.floor(y / T); let cuenta = 0;
+  const grupo = () => ({ L: [], G: new Map(), b: [1e9, 1e9, -1e9, -1e9] });
+  function via(Q, k, p, se) {
+    const s = [0]; for (let i = 1; i < p.length; i++) s.push(s[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+    const n = Q.L.length, o = { k, p, s, t: s[s.length - 1], se, n: cuenta++, q: Q, altos: [] }; if (o.t < 8) return; Q.L.push(o);
+    const xs = p.map(q => q[0]), ys = p.map(q => q[1]); o.b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; Q.b = [Math.min(Q.b[0], o.b[0]), Math.min(Q.b[1], o.b[1]), Math.max(Q.b[2], o.b[2]), Math.max(Q.b[3], o.b[3])];
+    const ya = new Set(); for (let i = 1; i < p.length; i++) { const N = Math.ceil((s[i] - s[i - 1]) / 60) || 1; for (let q = 0; q <= N; q++) { const x = p[i - 1][0] + (p[i][0] - p[i - 1][0]) * q / N, y = p[i - 1][1] + (p[i][1] - p[i - 1][1]) * q / N, c = celda(x, y); if (!ya.has(c)) { ya.add(c); Q.G.has(c) ? Q.G.get(c).push(n) : Q.G.set(c, [n]); } } }
+  }
+  function cerca(x, y, r) {                    // vías a menos de r metros: [{l, s, d}]
+    const sal = []; for (const Q of D.Q) {
+      if (x < Q.b[0] - r || x > Q.b[2] + r || y < Q.b[1] - r || y > Q.b[3] + r) continue; const v = new Set(); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const n of Q.G.get(celda(x + i * T, y + j * T)) || []) v.add(n);
       for (const n of v) {
-        const l = L[n]; if (x < l.b[0] - r || x > l.b[2] + r || y < l.b[1] - r || y > l.b[3] + r) continue; let me = r, s = -1;
+        const l = Q.L[n]; if (x < l.b[0] - r || x > l.b[2] + r || y < l.b[1] - r || y > l.b[3] + r) continue; let me = r, s = -1;
         for (let i = 1; i < l.p.length; i++) { const [ax, ay] = l.p[i - 1], dx = l.p[i][0] - ax, dy = l.p[i][1] - ay, t = lim(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1), h = Math.hypot(x - ax - dx * t, y - ay - dy * t); if (h < me) { me = h; s = l.s[i - 1] + (l.s[i] - l.s[i - 1]) * t; } }
         if (s >= 0) sal.push({ l, s, d: me });
-      } return sal;
-    };
-    const luces = vida.semaforos.map(([lo, la, an, gr, fa]) => { const [x, y] = m([lo, la]), q = { x, y, an: an * Math.PI / 180, gr, fa }; for (const c of cerca(x, y, 9)) if (c.l.k < 4) { const h = punto(c.l, c.s)[2]; if (Math.abs(Math.cos(h - q.an)) > .7) c.l.altos.push({ s: c.s, q }); } return q; });
-    const parques = []; if (d.verde) for (const p of d.verde.type === 'MultiPolygon' ? d.verde.coordinates : [d.verde.coordinates]) {
-      const a = p[0].map(m), xs = a.map(q => q[0]), ys = a.map(q => q[1]); let ar = 0; for (let i = 1; i < a.length; i++) ar += a[i - 1][0] * a[i][1] - a[i][0] * a[i - 1][1]; ar = Math.abs(ar) / 2;
-      if (ar > 150) parques.push({ a, ar, b: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
-    }
-    const zonas = d.zonas.map(z => ({ id: z.properties.id, p: (z.geometry.type === 'MultiPolygon' ? z.geometry.coordinates : [z.geometry.coordinates]).map(q => q[0]) }));
-    return { O, kx, ky, m, L, cerca, luces, parques, zonas };
+      }
+    } return sal;
+  }
+  const semaforos = l => l.map(([lo, la, an, gr, fa]) => { const [x, y] = D.m([lo, la]), q = { x, y, an: an * Math.PI / 180, gr, fa }; for (const c of cerca(x, y, 9)) if (c.l.k < 4) { const h = punto(c.l, c.s)[2]; if (Math.abs(Math.cos(h - q.an)) > .7) c.l.altos.push({ s: c.s, q }); } return q; });
+  function parque(l) {
+    const a = l.map(D.m), xs = a.map(q => q[0]), ys = a.map(q => q[1]); let ar = 0; for (let i = 1; i < a.length; i++) ar += a[i - 1][0] * a[i][1] - a[i][0] * a[i - 1][1]; ar = Math.abs(ar) / 2;
+    return ar > 150 ? { a, ar, b: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] } : null;
+  }
+  // Lima y el Perú: la red se arma con los cuadros de la ciudad que están a la vista (ver ciudad.js)
+  function cuadros(l) {
+    if (!D || !D.hechos) return; const Q = l.map(X => {
+      const k = X.n.join('_'); let q = D.hechos.get(k); if (q) return q; D.hechos.set(k, q = grupo()); const [se, lu] = D.vida[k] || ['', []];
+      X.S.forEach(([k, , c], i) => { if (k < 5) via(q, k, c.map(D.m), [0, 1, -1][se[i]] || 0); }); const antes = D.Q; D.Q = [...antes, q]; q.luces = semaforos(lu); D.Q = antes;
+      q.parques = X.Z.filter(z => z[0] === 'park' || z[0] === 'garden').map(z => parque(z[1][0])).filter(Boolean); return q;
+    });
+    const v = new Set(Q); for (const [k, q] of D.hechos) if (!v.has(q)) D.hechos.delete(k); D.Q = Q; D.luces = Q.flatMap(q => q.luces); D.parques = Q.flatMap(q => q.parques);
+    autos = autos.filter(a => v.has(a.l.q)); gente = gente.filter(p => p.l ? v.has(p.l.q) : !p.par || D.parques.includes(p.par)); V = null;
   }
   const dentro = (a, x, y) => { let r = false; for (let i = 0, j = a.length - 1; i < a.length; j = i++) if ((a[i][1] > y) !== (a[j][1] > y) && x < (a[j][0] - a[i][0]) * (y - a[i][1]) / (a[j][1] - a[i][1]) + a[i][0]) r = !r; return r; };
   const zonaDe = (x, y) => { const lo = x / D.kx + D.O[0], la = y / D.ky + D.O[1], z = D.zonas.find(z => z.p.some(p => dentro(p, lo, la))); return z && z.id; };
@@ -56,11 +73,11 @@
 
   // ---------- qué se está mirando ----------
   function mira() {
-    const p = pad(), c = map.getCanvas(), w = c.clientWidth, h = c.clientHeight, x = ((p.left || 0) + w - (p.right || 0)) / 2, y = ((p.top || 0) + h - (p.bottom || 0)) / 2, q = D.m(map.unproject([x, y]).toArray()), z = map.getZoom(), mpp = 78271.5 * .978 / 2 ** z;
+    const p = pad(), c = map.getCanvas(), w = c.clientWidth, h = c.clientHeight, x = ((p.left || 0) + w - (p.right || 0)) / 2, y = ((p.top || 0) + h - (p.bottom || 0)) / 2, q = D.m(map.transform.screenPointToLocation(new maplibregl.Point(x, y)).toArray()), z = map.getZoom(), mpp = 78271.5 * .978 / 2 ** z;
     const R = lim(mpp * Math.max(w - (p.left || 0) - (p.right || 0), (h - (p.top || 0) - (p.bottom || 0)) * 1.4) * .62, 110, 9000);
     if (V && Math.hypot(q[0] - V.x, q[1] - V.y) < R * .22 && Math.abs(R / V.R - 1) < .2) { V.mpp = mpp; V.z = z; return; }
     const v = { x: q[0], y: q[1], R, mpp, z, l: [], w: 0, p: [], pw: 0 }, cerca = z > 14.2;
-    for (const l of D.L) {
+    for (const Q of D.Q) for (const l of Q.L) {
       if (l.k === 4 && !cerca || l.b[2] < v.x - R || l.b[0] > v.x + R || l.b[3] < v.y - R || l.b[1] > v.y + R) continue;
       v.w += Math.min(l.t, R * 2) * [5, 6, 5, 3, cerca ? .55 : 0][l.k]; v.l.push([v.w, l]);
     }
@@ -81,7 +98,7 @@
     } return null;
   }
   function sigueVia(a, q) {
-    const c = D.cerca(q[0], q[1], 7).filter(c => c.l !== a.l), h = q[2] + (a.dir < 0 ? Math.PI : 0), op = [];
+    const c = cerca(q[0], q[1], 7).filter(c => c.l !== a.l), h = q[2] + (a.dir < 0 ? Math.PI : 0), op = [];
     for (const { l, s } of c) for (const dir of [1, -1]) {
       if (l.se && l.se !== dir || (dir > 0 ? l.t - s : s) < 12) continue; if (l.k === 4 && (a.t === 'bus' || a.t === 'camion')) continue;
       op.push([[6, 6, 5, 3, 1][l.k] * (1.15 + Math.cos(punto(l, s)[2] + (dir < 0 ? Math.PI : 0) - h)) ** 2, l, s, dir]);
@@ -143,10 +160,10 @@
   }
 
   // ---------- dibujo ----------
-  const MAX = 5200, F = 11; let buf = new Float32Array(MAX * F), n = 0;
-  function caja(x, y, z, l, w, h, c, s, col, br = 1) { if (n >= MAX) return; const i = n++ * F; buf[i] = x; buf[i + 1] = y; buf[i + 2] = z; buf[i + 3] = l; buf[i + 4] = w; buf[i + 5] = h; buf[i + 6] = c; buf[i + 7] = s; buf[i + 8] = col[0] * br; buf[i + 9] = col[1] * br; buf[i + 10] = col[2] * br; }
+  const MAX = 5200, F = 11; let buf = new Float32Array(MAX * F), n = 0, base = 0; const pisa = (x, y) => base = D.alt(x, y);      // altura del suelo bajo lo que se dibuja
+  function caja(x, y, z, l, w, h, c, s, col, br = 1) { if (n >= MAX) return; const i = n++ * F; buf[i] = x; buf[i + 1] = y; buf[i + 2] = z + base; buf[i + 3] = l; buf[i + 4] = w; buf[i + 5] = h; buf[i + 6] = c; buf[i + 7] = s; buf[i + 8] = col[0] * br; buf[i + 9] = col[1] * br; buf[i + 10] = col[2] * br; }
   function auto(x, y, h, t, col, e) {
-    const c = Math.cos(h), s = Math.sin(h), T = TIPOS[t], en = (dx, z, l, w, al, k, b) => caja(x + c * dx * e, y + s * dx * e, z * e, l * e, w * e, al * e, c, s, k, b);
+    pisa(x, y); const c = Math.cos(h), s = Math.sin(h), T = TIPOS[t], en = (dx, z, l, w, al, k, b) => caja(x + c * dx * e, y + s * dx * e, z * e, l * e, w * e, al * e, c, s, k, b);
     en(0, .05, T.l * .92, T.w * 1.02, .4, NEGRO);
     if (t === 'auto') { en(0, .35, T.l, T.w, T.h * .8, col); en(-.2, 1.02, 2.3, 1.65, .6, VIDRIO); en(-.2, 1.6, 2.1, 1.55, .08, col); }
     else if (t === 'moto') { en(-.35, .3, 1.7, T.w, .6, col); en(-.35, .9, 1.6, 1.3, .55, VIDRIO); en(-.35, 1.45, 1.8, T.w, .18, col); en(1, .3, .8, .4, .7, col, .8); }
@@ -154,6 +171,7 @@
     else { en(0, .35, T.l, T.w, 1, col); en(0, 1.3, T.l * .98, T.w * .98, T.h * .27, VIDRIO); en(0, 1.3 + T.h * .27, T.l, T.w, .5, col, 1.08); }
   }
   function persona(p, e) {
+    pisa(p.x, p.y);
     const a = 1.75 * p.alto * e * p.f, c = Math.cos(p.h), s = Math.sin(p.h), b = p.anda ? Math.abs(Math.sin(reloj * 7 + p.fase)) * .07 * a : 0, w = a * .3, z = p.anda ? Math.sin(reloj * 7 + p.fase) * a * .1 : 0;
     caja(p.x + c * z, p.y + s * z, 0, w * .5, w * .5, a * .42, c, s, NEGRO); caja(p.x - c * z, p.y - s * z, 0, w * .5, w * .5, a * .42, c, s, NEGRO, 1.3);
     caja(p.x, p.y, a * .38 + b, w * .7, w * 1.25, a * .4, c, s, p.ropa, 1.2); caja(p.x, p.y, a * .79 + b, w * .75, w * .75, a * .22, c, s, p.piel); caja(p.x - c * w * .06, p.y - s * w * .06, a * .97 + b, w * .82, w * .82, a * .07, c, s, NEGRO);
@@ -164,11 +182,12 @@
     for (const a of autos) if (a.x != null) auto(a.x, a.y, a.h, a.t, a.col, ea * a.f);
     if (V.z > 13.6) for (const q of D.luces) if (!lejos(q.x, q.y, 1.1)) {
       const e = lim(9 * V.mpp / 5, 1, 4), k = luz(q), c = Math.cos(q.an), s = Math.sin(q.an), x = q.x - s * (cerca ? 4.5 : 0), y = q.y + c * (cerca ? 4.5 : 0);
-      caja(x, y, 0, .22 * e, .22 * e, 4 * e, c, s, GRIS); caja(x, y, 3.6 * e, .7 * e, .7 * e, 1.9 * e, c, s, NEGRO);
+      pisa(x, y); caja(x, y, 0, .22 * e, .22 * e, 4 * e, c, s, GRIS); caja(x, y, 3.6 * e, .7 * e, .7 * e, 1.9 * e, c, s, NEGRO);
       [[2, ROJO], [1, AMBAR], [0, VERDE]].forEach(([i, col], j) => caja(x, y, (5 - j * .6) * e, .82 * e, .82 * e, .42 * e, c, s, col, k === i ? 1.15 : .28));
     }
     if (cerca) {
       for (const f of fijos) {
+        pisa(f.x, f.y);
         if (f.t === 'basura') { const e = f.e * 1.3; caja(f.x, f.y, 0, 1.3 * e, 1 * e, .7 * e, .8, .6, NEGRO); caja(f.x + .7 * e, f.y + .5 * e, 0, .8 * e, .8 * e, .5 * e, .6, .8, NEGRO, 1.6); caja(f.x - .3 * e, f.y + .2 * e, .6 * e, .7 * e, .6 * e, .45 * e, 1, 0, GRIS); }
         else if (f.t === 'puesto') { const c = Math.cos(f.h), s = Math.sin(f.h); caja(f.x, f.y, 0, 2.6, 1.5, 1.3, c, s, hex('#f2e3bf')); caja(f.x, f.y, 1.3, .15, .15, 1.9, c, s, GRIS); caja(f.x, f.y, 3, 3.4, 3, .3, c, s, f.col); caja(f.x, f.y, 3.3, 1.6, 1.4, .3, c, s, f.col, 1.1); }
       }
@@ -200,7 +219,7 @@
       },
       onRemove(_, gl) { if (this.P) { gl.deleteProgram(this.P); gl.deleteBuffer(this.a); gl.deleteBuffer(this.b); gl.deleteVertexArray(this.vao); } },
       render(gl, args) {
-        if (!this.P || !listo || !on) return; paso(); if (!n) return;
+        if (!this.P || !listo || !on || D.hechos && map.getZoom() < CIUDAD.DESDE) return; paso(); if (!n) return;
         const M = args.defaultProjectionData ? args.defaultProjectionData.mainMatrix : args, la = D.O[1] * Math.PI / 180, ox = (D.O[0] + 180) / 360, oy = (1 - Math.asinh(Math.tan(la)) / Math.PI) / 2, sx = 1 / (360 * D.kx), sy = -1 / (360 * Math.cos(la) * D.ky), sz = sx, m = new Float32Array(16);
         for (let i = 0; i < 4; i++) { m[i] = M[i] * sx; m[4 + i] = M[4 + i] * sy; m[8 + i] = M[8 + i] * sz; m[12 + i] = M[i] * ox + M[4 + i] * oy + M[12 + i]; }
         gl.useProgram(this.P); gl.uniformMatrix4fv(this.u, false, m); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
@@ -219,7 +238,7 @@
   }
   // Pide cuadros a un ritmo fijo. Si el equipo no llega, baja el ritmo y después la cantidad.
   function late() {
-    clearTimeout(cuadro); if (!capa || !listo || !on || quieto()) return; const t0 = performance.now(), dormido = document.hidden || !escena && t0 - toque > 90000;
+    clearTimeout(cuadro); if (!capa || !listo || !on || quieto()) return; const t0 = performance.now(), dormido = document.hidden || !escena && t0 - toque > 90000 || D.hechos && map.getZoom() < CIUDAD.DESDE;
     if (dormido) { cuadro = setTimeout(late, 700); ultimo = 0; return; }
     if (escena && !quieto() && !map.isMoving() && t0 - toque > 2500) map.easeTo({ bearing: map.getBearing() + .12 * 30 / fps, around: escena.pos, duration: 0 });
     map.once('render', () => {
@@ -231,25 +250,30 @@
 
   async function inicia(mapa, d, fuente, margen, sigue) {
     para(); map = mapa; pad = margen; const v = await MAPA.lee(`datos/${fuente}-vida.json`); if (!sigue()) return;
-    D = prepara(d, v); lista = Object.keys(TIPOS).filter(t => t !== 'moto' || fuente !== 'miraflores'); listo = true; V = null; capa = hazCapa();
-    try { map.addLayer(capa); } catch (e) { console.warn('calles', e.message); capa = null; return; } if (choquePos) accidente(choquePos); late();
+    prepara(d, v); lista = Object.keys(TIPOS).filter(t => t !== 'moto' || fuente !== 'miraflores'); listo = true; V = null; capa = hazCapa();
+    try { map.addLayer(capa, 'nombres0'); } catch (e) { console.warn('calles', e.message); capa = null; return; } if (choquePos) accidente(choquePos); late();
+  }
+  // Lo mismo para Lima y el Perú, alrededor de `O`, el punto que se mira
+  async function ciudad(mapa, O, margen, sigue) {
+    map = mapa; pad = margen; const v = await MAPA.lee('datos/ciudad/vida.json'); if (!sigue()) return; para();
+    D = { ...plano(O), hechos: new Map(), vida: v }; lista = Object.keys(TIPOS); listo = true; capa = hazCapa(); try { map.addLayer(capa, 'nombres0'); } catch (e) { console.warn('calles', e.message); capa = null; return; } late();
   }
   function para() { clearTimeout(cuadro); listo = false; capa = null; D = null; autos = []; gente = []; fijos = []; escena = null; choque = null; V = null; n = 0; }
   let choquePos = null;
   function accidente(o) {         // {pos, moto} o null
     if (o && choque && choquePos && choquePos.pos === o.pos) return; choquePos = o; choque = null; if (!o || !D) { if (map && capa) map.triggerRepaint(); return; }
-    const [x, y] = D.m(o.pos), c = D.cerca(x, y, 40).sort((a, b) => a.d - b.d)[0], q = c ? punto(c.l, c.s) : [x, y, 0];
+    const [x, y] = D.m(o.pos), c = cerca(x, y, 40).sort((a, b) => a.d - b.d)[0], q = c ? punto(c.l, c.s) : [x, y, 0];
     choque = { l: c && c.l, s: c ? c.s : 0, x: q[0], y: q[1], h: q[2], moto: o.moto, gente: Array.from({ length: 9 }, () => { const an = az(6.28), r = az(11, 7); return { x: q[0] + Math.cos(an) * r, y: q[1] + Math.sin(an) * r, h: an + Math.PI, ropa: uno(ROPA), piel: uno(PIEL), alto: 1, f: 1, fase: 0 }; }) }; map.triggerRepaint();
   }
   // Abre un lugar: más gente alrededor de `pos`. animo va de 0 a 1 según cómo esté la zona.
   function abre(o) {
     escena = null; if (!o || !D) { V = null; gente = []; if (map && capa) map.triggerRepaint(); return; }
-    const [x, y] = D.m(o.pos), parque = D.parques.filter(p => dentro(p.a, x, y)).sort((a, b) => a.ar - b.ar)[0] || (o.tipo === 'parque' ? D.parques.filter(p => Math.hypot((p.b[0] + p.b[2]) / 2 - x, (p.b[1] + p.b[3]) / 2 - y) < 60)[0] : null), vias = D.cerca(x, y, 75).filter(c => c.l.k > 0).sort((a, b) => a.d - b.d).slice(0, 4), puestos = [];
+    const [x, y] = D.m(o.pos), parque = D.parques.filter(p => dentro(p.a, x, y)).sort((a, b) => a.ar - b.ar)[0] || (o.tipo === 'parque' ? D.parques.filter(p => Math.hypot((p.b[0] + p.b[2]) / 2 - x, (p.b[1] + p.b[3]) / 2 - y) < 60)[0] : null), vias = cerca(x, y, 75).filter(c => c.l.k > 0).sort((a, b) => a.d - b.d).slice(0, 4), puestos = [];
     if (o.tipo !== 'parque') for (const c of vias.slice(0, 2)) for (const k of [-16, -6, 6, 16]) { const s = c.s + k; if (s < 2 || s > c.l.t - 2) continue; const q = punto(c.l, s), d = ANCHO[c.l.k] + 1.4; puestos.push({ t: 'puesto', x: q[0] - Math.sin(q[2]) * d, y: q[1] + Math.cos(q[2]) * d, h: q[2], col: uno(ROPA) }); }
     escena = { pos: new maplibregl.LngLat(...o.pos), x, y, parque, vias, puestos, animo: o.animo }; V = null; gente = []; toque = 0; map.triggerRepaint(); late();
   }
   g.VIDA = {
-    inicia, para, abre, accidente, estado: z => { estado = z; CIUDAD.parques(z); if (V && listo) planta(); }, get on() { return on; },
+    inicia, ciudad, cuadros, para, abre, accidente, estado: z => { estado = z; CIUDAD.parques(z); if (V && listo) planta(); }, get on() { return on; },
     activa(x) { on = x; try { localStorage.setItem('gobernanza-calles', x ? 'si' : 'no'); } catch { } if (map) map.triggerRepaint(); late(); },
     prueba(f, c) { fps = f; carga = c; lentos = -1e9; },      // fija el ritmo en las pruebas, sin ajuste automático
     get info() { return { autos: autos.length, gente: gente.length, cajas: n, fps, carga, lentos, V: V && { R: V.R, z: V.z, l: V.l.length }, luces: D && D.luces.length }; }

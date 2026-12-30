@@ -32,11 +32,11 @@ globalThis.AMANO = J => {
   const medio = l => [0, 1].map(j => l.reduce((t, p) => t + p[j], 0) / l.length);
   // a: lo de `entra`. v: { titulo, pinta, medidas, vacio, notas, utiles, o, modos } y acc: acciones propias
   function panel(a, v, acc) {
-    const { s, z, zonas } = a, T = M.mt(s) === 6 ? ['1 semestre', '2 semestres'] : ['1 año', '2 años'], o = v.o, p = J.panel, y = p.scrollTop, act = document.activeElement, otra = act && p.contains(act) && act.dataset.a;
+    const { s, z, zonas } = a, o = v.o, p = J.panel, y = p.scrollTop, act = document.activeElement, otra = act && p.contains(act) && act.dataset.a;
     J.pon(`<div class="cabeza"><button class="atras" data-a="v" aria-label="Volver">${ico('atras')}</button><div><label class="enzona">${v.titulo} <select id="zmano">${v.zonas.map(q => `<option value="${q.id}" ${q.id === z ? 'selected' : ''}>${e(M.zdef(s, q.id).n)} (${a.tema.toLowerCase()} ${Math.round(q.q[a.dim])})</option>`).join('')}</select></label></div></div>
       <div class="tinta">${v.tinta}</div>${o ? `<div class="medidas m" aria-live="polite">${v.medidas.map(([n, x, c]) => `<div><small>${n}</small><b class="num ${c || ''}">${x}</b></div>`).join('')}</div>` : `<p>${v.vacio}</p>`}
       ${v.notas.filter(Boolean).slice(0, 3).map(([t, mal]) => `<p class="nota ${mal ? 'mal' : ''}">${e(t)}</p>`).join('')}<div class="utiles">${v.utiles.filter(Boolean).map(([k, t, si]) => `<button class="btn sec" data-a="${k}" ${si == null ? '' : `aria-pressed="${si}"`}>${t}</button>`).join('')}</div>
-      ${o && !v.falta ? `<p class="chico gris">${J.mantener(o, o.modos[0].c)}.</p><div class="dos">${o.modos.map((m, j) => `<button class="btn ${j ? 'sec' : ''}" data-a="ya" data-v="${j}" ${m.c > s.p ? 'disabled' : ''}>${v.modos[j]}: ${M.soles(s, m.c).replace(/ /g, '\u00a0')}<small>${j ? '' : v.extra || ''}${T[m.turnos - 1]}${m.vota ? ', va a votación' : ''}${j ? ', riesgo legal +13' : ''}</small></button>`).join('')}</div>` : ''}`,
+      ${o && !v.falta ? `<p class="chico gris">${J.mantener(o, o.modos[0].c)}.</p><div class="dos">${o.modos.map((m, j) => `<button class="btn ${j ? 'sec' : ''}" data-a="ya" data-v="${j}" ${J.alcanzaObra(m.c) ? '' : 'disabled'}>${v.modos[j]}: ${M.soles(s, m.c).replace(/ /g, '\u00a0')}<small>${j ? '' : v.extra || ''}${J.plazoObra(m.turnos)}${m.vota ? ', va a votación' : ''}${j ? ', riesgo legal +13' : ''}</small></button>`).join('')}</div>` : ''}`,
       { ...acc, v: () => { quita(); J.regresa(); J.pinta(); }, ya: j => { quita(); J.envia(z, o, o.modos[+j]); } });
     J.panel.querySelector('#zmano').addEventListener('change', x => abre[plan.k](x.target.value)); p.scrollTop = y; if (otra) { const b = p.querySelector(`[data-a="${otra}"]`); if (b) b.focus({ preventScroll: true }); } if (J.vista() === 'calles') J.margen();
   }
@@ -62,7 +62,7 @@ globalThis.AMANO = J => {
       const falta = O0.size - o.ids.length;
       panel(a, { titulo: 'Poner luz en', zonas: a.zonas, o: n ? o : null, falta: !o.ids.length,
         tinta: `<span class="osc">A oscuras: ${cuenta(falta, 'cuadra', 'cuadras')}</span><span class="luz">Con luz</span>${B.asalto[z].some(x => O0.has(x.id)) ? `<span class="asa">Aquí asaltan</span>` : ''}`,
-        medidas: [['Postes', n * G], ['Costo', M.soles(s, o.c), o.c > s.p ? 'baja' : ''], ['Vecinos', o.gente.toLocaleString('es-PE')], ['Seguridad', '+' + o.d, 'sube'], ['Aprobación', '+' + o.a, 'sube']],
+        medidas: [['Postes', n * G], ['Costo', M.soles(s, o.c), !J.alcanzaObra(o.c) ? 'baja' : ''], ['Vecinos', o.gente.toLocaleString('es-PE')], ['Seguridad', '+' + o.d, 'sube'], ['Aprobación', '+' + o.a, 'sube']],
         vacio: O0.size ? `${MAPA.vivo ? 'Toca una calle a oscuras.' : 'Usa los puntos sugeridos.'} Cada punto pone ${G} postes y alumbra ${r} metros a la redonda.` : 'Aquí ya no quedan calles a oscuras. Prueba en otra zona.',
         notas: [plan.aviso && [plan.aviso, true], n && !o.ids.length && ['Estos postes caen donde ya hay luz.', true], o.doble > .25 && [`Hay luz repetida en ${Math.round(o.doble * 100)}% de las calles que alumbras. Separa los puntos para cubrir más.`, true], o.asaltos && [`Alumbras ${cuenta(o.asaltos, 'esquina donde asaltan', 'esquinas donde asaltan')}: más seguridad y aprobación.`], quejas(s, n && o)],
         utiles: [falta && n < POSTES.MAXIMO && ['sug', 'Sugerir un punto'], n && ['ult', 'Quitar el último'], n && ['nada', 'Borrar']], modos: ['Licitación', 'Directa'] },
@@ -93,12 +93,12 @@ globalThis.AMANO = J => {
       MAPA.marca(r ? [{ pos: r, clase: 'tanque', html: `<span>${ico('gota')}</span><em class="pct">${o.alto} m</em>`, titulo: `Reservorio a ${o.alto} metros de altura` }] : []);
       panel(a, { titulo: 'Llevar agua a', zonas: a.zonas, o: r ? o : null, falta: !o.casas,
         tinta: `<span class="sin">Sin agua: ${cuenta(falta, 'cuadra', 'cuadras')}</span><span class="con">Con agua</span>${arriba ? `<span class="alta">Muy arriba: ${arriba}</span>` : ''}`,
-        medidas: [['Tubería', o.metros >= 1000 ? (o.metros / 1000).toFixed(1) + ' km' : o.metros + ' m'], ['Costo', M.soles(s, o.c), o.c * .85 > s.p ? 'baja' : ''], ['Vecinos', o.gente.toLocaleString('es-PE')], ['Limpieza', '+' + o.d, 'sube'], ['Aprobación', '+' + o.a, 'sube']],
+        medidas: [['Tubería', o.metros >= 1000 ? (o.metros / 1000).toFixed(1) + ' km' : o.metros + ' m'], ['Costo', M.soles(s, o.c), !J.alcanzaObra(o.c * .85) ? 'baja' : ''], ['Vecinos', o.gente.toLocaleString('es-PE')], ['Limpieza', '+' + o.d, 'sube'], ['Aprobación', '+' + o.a, 'sube']],
         vacio: seca.size ? `${MAPA.vivo ? '<b>1.</b> Toca dónde va el reservorio, arriba de las casas.' : 'Usa el sitio sugerido.'} El agua baja sola: solo llega a las calles que quedan más abajo.` : 'Aquí ya no quedan casas sin agua. Prueba en otra zona.',
         notas: [plan.aviso && [plan.aviso, true], r && !o.casas && !plan.aviso && [`${MAPA.vivo ? 'Ahora toca las calles sin agua para llevarles la tubería.' : 'Ahora alarga la tubería.'}`], r && !plan.aviso && [`Está ${o.sube} metros arriba de la red de Sedapal: subir el agua cuesta ${M.soles(s, o.tanque)}. Más alto, más caro.`]],
         utiles: [seca.size && (r ? falta - (arriba || 0) > 0 && ['sug', o.casas ? 'Alargar tubería' : 'Sugerir tubería'] : ['sug', 'Sugerir un sitio']), r && ['mueve', MAPA.vivo ? 'Mover reservorio' : 'Cambiar el sitio'], ids.length && ['nada', 'Borrar']], modos: ['Con Sedapal', 'Por tu cuenta'], extra: '15% menos, ' },
         { sug: () => { plan.aviso = ''; if (!r) { const p = AGUA.sitio(s, z); if (!p) return dice('No hay un buen sitio aquí. Prueba en otra zona.'); plan.t = { r: p, ids: [] }; dibuja(); return mira(); }
-          const l = AGUA.sugiere(s, z, plan.t, Math.min(s.p / .85, o.c + (ids.length ? .3 : .7))); if (l.ids.length <= ids.length) return dice('No se puede alargar más con este presupuesto o desde este reservorio.'); plan.t = l; dibuja(); MAPA.centra([r, ...l.ids.flatMap(i => R.cu[i].l)]); },
+          const l = AGUA.sugiere(s, z, plan.t, Math.min(J.paraObra() / .85, o.c + (ids.length ? .3 : .7))); if (l.ids.length <= ids.length) return dice('No se puede alargar más con este presupuesto o desde este reservorio.'); plan.t = l; dibuja(); MAPA.centra([r, ...l.ids.flatMap(i => R.cu[i].l)]); },
           mueve: () => { plan.t = { r: null, ids: [] }; plan.aviso = ''; dibuja(); }, nada: () => { plan.t.ids = []; plan.aviso = ''; dibuja(); } });
     }
     dibuja(); J.ponVista('calles'); MAPA.calles(modo);

@@ -5,7 +5,7 @@
   const NOMBRES = ['Virgen del Carmen', 'Santa Rosa', 'Micaela Bastidas', 'Señor de los Milagros', 'Madres Unidas', 'San Martín de Porres', 'Nueva Esperanza', 'Virgen de la Puerta', 'Corazón de Jesús', 'María Parado de Bellido', 'Las Violetas', 'Sagrada Familia'];
   const VEL = [30, 26, 22, 15, 11], fu = s => MOTOR.nivel(s).fuente, red = s => CALLES.arma(fu(s));
   // Cada año, desde el segundo semestre, toca un reparto. `s.rep.t` guarda el último periodo en que se hizo.
-  const toca = s => s.ni === 0 && !!s.zonas && s.fase === 'gestion' && s.t % 2 === 1 && !(s.rep && s.rep.t === s.t) && !!CALLES.redes[fu(s)];
+  const toca = s => s.ni === 0 && !!s.zonas && s.fase === 'gestion' && (s.gd ? s.t % 12 === 7 : s.t % 2 === 1) && !(s.rep && s.rep.t === s.t) && !!CALLES.redes[fu(s)];
 
   // Nueve comedores en las zonas que más lo necesitan, siempre en calles unidas al resto de la red, y el almacén municipal hacia el centro
   function base(s) {
