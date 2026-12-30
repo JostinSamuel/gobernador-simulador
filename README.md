@@ -29,7 +29,8 @@ Para empezar buscas tu distrito por nombre, por sector o en el mapa de Lima. El 
 13. **Ingresos.** Cada pendiente que resuelves hace entrar una parte del dinero del periodo, y el resto llega al cierre. En la sección Ingresos ves de dónde sale, haces gestiones para conseguir más (2 por semestre en el distrito, 3 por año después) y sigues las metas que premia el Ministerio de Economía. El dinero rápido casi siempre cuesta aprobación, reputación o ingresos futuros.
 14. **Deudas y quiebra.** Cada obra terminada cuesta todos los periodos: luz, agua, limpieza y personal. Esa cuenta llega al cerrar, y antes de empezar una obra ves cuánto será. Si no te alcanza, lo que falta queda como deuda, con intereses: no pagas sueldos, tus obras se paralizan y no puedes empezar otras. Tres cierres seguidos con deuda en el distrito, o dos en Lima y la presidencia, terminan en quiebra y dejas el cargo. Sales pagando en Ingresos, bajando el gasto en servicios o consiguiendo dinero. Una vez por mandato puedes pedir más tiempo. El juego te avisa para cuántos periodos alcanza el dinero si sigues gastando igual.
 15. **Crisis.** Después del primer año, una o dos veces por mandato (hasta tres si gobiernas mal), salta una ventana de último minuto con una escena animada: audio filtrado, allanamiento, reportaje, extorsión, desalojo, desastre, un aliado que se voltea y, en la presidencia, paro, renuncia del gabinete o pedido de vacancia. La noticia ya cuesta algo al aparecer y tienes 15 segundos para decidir (20 en los desastres); si no respondes, pasa lo peor. No hay sorteo en el resultado: ves de qué depende cada opción, pero no si te alcanza. Lo que tapas vuelve en la campaña. El allanamiento llega solo con riesgo legal crítico. También se puede jugar sin reloj.
-16. **Sonidos.** Notas cortas y suaves avisan logros, pérdidas, votaciones, inauguraciones, accidentes y elecciones. El botón del parlante los apaga, y el juego recuerda tu elección.
+16. **Bajo la mesa.** El lado oscuro es opcional. Puedes cobrar el diezmo de una obra (10% o 20%, y la obra sale peor), comprar votos en el concejo, pasar sobres cuando una obra va a votación, presionar a un juez y pagar víveres en campaña. A veces alguien te busca para ofrecértelo: puedes aceptar, irte o denunciarlo. Lo que cobras es dinero escondido y no paga obras ni deudas. Cada trampa deja a una persona que lo sabe. Algunas callan siempre y otras se cansan: un periodo antes de hablar se ponen nerviosas y puedes pagarles, cada vez más caro. Lo que declaran suma pruebas: con 30 se abre un caso y con 60 la Fiscalía pide tu prisión, con un periodo para reaccionar. Puedes presionar al juez, confesar o esperar. Las pruebas se enfrían de a pocos si nadie más habla. Al dejar el cargo, los que sabían pueden hablar y llevarte preso después.
+17. **Sonidos.** Notas cortas y suaves avisan logros, pérdidas, votaciones, inauguraciones, accidentes y elecciones. El botón del parlante los apaga, y el juego recuerda tu elección.
 
 La partida se guarda sola en el navegador. No hay servidor ni base de datos.
 
@@ -68,6 +69,8 @@ Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chr
 | `js/gerentes.js` | Los textos y números de los gerentes: tipos, virtudes y defectos. |
 | `js/ingresos.js` | De dónde sale el dinero en cada cargo, las gestiones para conseguir más y sus montos. |
 | `js/quiebra.js` | Cuánto cuesta mantener cada obra y qué pasa en cada cierre con deuda. Las reglas están en `js/motor.js` (`cuentas`, `alcance`, `fijo`). |
+| `js/oscuro.js` | Los textos y números del lado oscuro. Las reglas están en `js/motor.js` (`turbio`, `sombra`, `epilogo`). |
+| `js/bajomesa.js` | Las escenas del lado oscuro (maletín, sobres, juez, testigo, prisión) y su ventana. |
 | `js/debate.js` | El debate animado. Sus preguntas se arman en `js/motor.js` (`armaDebate`). |
 | `js/respuestas.js` | La animación de cada respuesta al rival: los dibujos del debate, qué frase usa cada uno (`FRASES`) y las tres escenas de las críticas (cifras, zona y radio). |
 | `js/sonido.js` | Los sonidos y el botón para apagarlos. Se generan con código, sin archivos de audio. |
@@ -83,6 +86,7 @@ Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chr
 | `herramientas/` | Scripts de Python que generaron `datos/` desde Overture Maps. |
 | `pruebas/simular.js` | Juega miles de partidas para medir la dificultad: `npm run simular`, o `node pruebas/simular.js comas` para un solo distrito. |
 | `pruebas/respuestas.js` | Comprueba que cada respuesta del debate tenga su animación: `node pruebas/respuestas.js`. Córrela si cambias un texto de `armaDebate`. |
+| `pruebas/oscuro.js` | Comprueba las reglas del lado oscuro: `node pruebas/oscuro.js`. |
 | `pruebas/deudas.js` | Comprueba las reglas de deudas y quiebra: `node pruebas/deudas.js`. |
 
 ## Gestión detallada (pendiente)
@@ -110,6 +114,7 @@ Las reglas ya se calculan por mes. En `js/motor.js`, `MODOS.detallada` define tu
 - Inventado: qué cuadras son de tierra, tienen huecos o están bien. Se reparten según el puntaje de pistas de cada zona y cambian en cada partida. Los precios por metro son aproximados. Que las avenidas grandes no se elijan es una regla del juego.
 - Inventados: el rival, bancadas, puntajes de cada zona, montos del presupuesto, personajes, gerentes y lo que pide cada opción.
 - Regla del juego: la quiebra. En la vida real una municipalidad endeudada sigue funcionando y su alcalde no deja el cargo solo por eso. Los costos de mantener cada obra, los intereses y los plazos son inventados.
+- Inventado: todo el lado oscuro. Sus personajes, partidos y casos no corresponden a nadie real, y los plazos de la Fiscalía son una regla del juego.
 - Inventado: la portada del día. No corresponde a ningún diario real.
 
 Datos de mapa: © colaboradores de OpenStreetMap y Overture Maps Foundation (ODbL). Relieve: Terrain Tiles en AWS.

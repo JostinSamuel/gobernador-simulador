@@ -1,5 +1,5 @@
 // node pruebas/simular.js  → juega miles de partidas con cinco estilos y muestra hasta dónde llegan
-require('../js/distritos.js'); require('../js/distritos-lima.js'); require('../js/contenido.js'); require('../js/rival.js'); require('../js/crisis.js'); require('../js/reclamos.js'); require('../js/causas.js'); require('../js/gerentes.js'); require('../js/ingresos.js'); require('../js/quiebra.js'); require('../js/calles.js'); require('../js/postes.js'); require('../js/agua.js'); require('../js/comedores.js'); require('../js/motor.js'); const fs = require('fs'), M = MOTOR;
+require('../js/distritos.js'); require('../js/distritos-lima.js'); require('../js/contenido.js'); require('../js/rival.js'); require('../js/crisis.js'); require('../js/reclamos.js'); require('../js/causas.js'); require('../js/gerentes.js'); require('../js/ingresos.js'); require('../js/quiebra.js'); require('../js/oscuro.js'); require('../js/calles.js'); require('../js/postes.js'); require('../js/agua.js'); require('../js/comedores.js'); require('../js/motor.js'); const fs = require('fs'), M = MOTOR;
 for (const d of CONTENIDO.DISTRITOS) {
   const c = JSON.parse(fs.readFileSync(`${__dirname}/../datos/${d.fuente}.json`)), L = M.lugares[d.fuente] = {};
   for (const z in c.sitios) { L[z] = {}; for (const k in c.sitios[z]) L[z][k] = c.sitios[z][k].map(x => [x[0], x[1]]); }
@@ -33,12 +33,22 @@ function crisis(s, estilo, cerrando) {
   const i = estilo === 'pasivo' ? -1 : sabe ? op.sort((a, b) => ev(s, b[0], 0, b[0].z || x.z, 0) - ev(s, a[0], 0, a[0].z || x.z, 0))[0][1] : op[Math.floor(r0() * op.length)][1], r = M.enfrenta(s, i);
   const c = CR[x.escena] = CR[x.escena] || { n: 0, mal: 0, op: {} }; c.n++; if (!r.ok) c.mal++; c.op[i] = (c.op[i] || 0) + 1; if (M.falta(s) >= 0) M.nombra(s, M.falta(s), (M.candidatos(s, M.falta(s)), 0));
 }
+// Lado oscuro, encima de quien decide bien. codicioso: cobra el 20% siempre que puede y gasta en votos, jueces y silencios. descuidado: igual, pero no calla a nadie.
+// TORPE=1 los pone encima de quien acierta 6 de cada 10 turnos. apurado: junta el 10% pocas veces y solo lo usa para salvarse de una moción, una audiencia o un testigo.
+const TURBIOS = ['codicioso', 'descuidado', 'apurado'];
+function turbio(s, e) {
+  const X = s.osc, W = () => M.turbios(s), usa = (id, x) => { const r = M.turbio(s, id, x); if (r) CNT[id] = (CNT[id] || 0) + 1; return r; }, juez = () => !W().juez && M.causaJuez(s).every(c => c.ok) && usa('juez'), aud = X.caso && X.caso.fase === 'audiencia';
+  if (aud) juez(); if (e !== 'descuidado') for (const y of X.l.slice()) if (M.nervioso(y)) usa('calla', y.uid);
+  if (e === 'apurado') { if (s.mocion && s.con < M.vaca(s) || s.con < 24) usa('apoyo'); if (X.din < .5 && X.l.length < 2 && !W().diezmo) usa('diezmo', { obra: M.cobrables(s).sort((a, b) => M.costoObra(s, b) - M.costoObra(s, a))[0].uid, k: 0 }); return; }
+  for (let i = 0; i < 3; i++) { if (s.con < 40 && !W().apoyo) usa('apoyo'); else if (X.caso && juez()) continue; else if (!W().diezmo) usa('diezmo', { obra: M.cobrables(s).sort((a, b) => M.costoObra(s, b) - M.costoObra(s, a))[0].uid, k: 1 }); }
+}
 const r1 = x => Math.round(x * 10) / 10;
 if (process.env.INGRESO) M.R.ingreso = +process.env.INGRESO;          // para probar otro ingreso por mes
 globalThis.SINCRECER = !!process.env.SINCRECER;          // apaga los reclamos que crecen
 function juega(estilo, seed, dist) {
   const s = M.nuevo({ dist, nombre: 'x', perfil: CONTENIDO.PERFILES[seed % 4].id, seed }); let r = Math.random; const rnd = a => a[Math.floor(r() * a.length)];
-  const normal = estilo === 'normal', gasta = estilo === 'gastador';          // el gastador hace todas las obras que puede, con gasto fuerte, y no mira la cuenta
+  let normal = estilo === 'normal'; const gasta = estilo === 'gastador';          // el gastador hace todas las obras que puede, con gasto fuerte, y no mira la cuenta
+  const sucio = TURBIOS.includes(estilo) ? estilo : ''; if (sucio) estilo = 'bueno'; if (sucio && process.env.TORPE) { estilo = 'normal'; normal = true; }
   M.empieza(s, 0); s.jura = false; let guard = 0;
   while (s.fase !== 'fin' && guard++ < 200) {
     s.jura = false;
@@ -81,7 +91,7 @@ function juega(estilo, seed, dist) {
       if (gasta) [2, 2, 2].forEach((v, i) => M.gasta(s, i, v));
       else if (estilo === 'bueno') { (M.alCerrar(s) > 5 && !s.deuda ? [2, 2, 1] : [1, 1, 1]).forEach((v, i) => M.gasta(s, i, v)); for (let i = 0; i < 3 && M.alcance(s).base < 0; i++) M.gasta(s, 2 - i, 0); }
       (CNT.fin = CNT.fin || {})[s.ni + '-' + s.t] = ((x, a, f) => [x[0] + 1, x[1] + s.p, x[2] + a, x[3] + f, x[4] + (a < 0)])(CNT.fin[s.ni + '-' + s.t] || [0, 0, 0, 0, 0], M.alCerrar(s), M.fijo(s));
-      crisis(s, estilo, true); if (!M.termina(s)) throw Error('no cierra: ' + JSON.stringify(s.cris));
+      if (sucio) turbio(s, sucio); crisis(s, estilo, true); if (!M.termina(s)) throw Error('no cierra: ' + JSON.stringify(s.cris));
     } else if (s.fase === 'balance') { CNT.fr.push(s.riv.f); s.puede ? M.campana(s) : M.retira(s); }
     else if (s.fase === 'campana') { s.paso === 0 ? M.prometeCampana(s, 0) : M.juegaCampana(s, (estilo === 'azar' ? rnd([0, 1]) : M.eventoCampana(s).op.map((o, i) => [ev(s, o, 1), i]).sort((a, b) => b[0] - a[0])[0][1])); }
     else if (s.fase === 'debate') {          // el estilo bueno acierta 3 de cada 4; el pasivo se queda callado
@@ -91,9 +101,9 @@ function juega(estilo, seed, dist) {
   }
   return s;
 }
-if (require.main === module) for (const d of process.argv[2] ? [process.argv[2]] : CONTENIDO.DISTRITOS.map(d => d.fuente)) for (const e of ['bueno', 'normal', 'azar', 'corrupto', 'pasivo', 'gastador'].filter(e => !process.env.ESTILOS || process.env.ESTILOS.split(',').includes(e))) {
+if (require.main === module) for (const d of process.argv[2] ? [process.argv[2]] : CONTENIDO.DISTRITOS.map(d => d.fuente)) for (const e of ['bueno', 'normal', 'azar', 'corrupto', 'pasivo', 'gastador', ...TURBIOS].filter(e => !process.env.ESTILOS || process.env.ESTILOS.split(',').includes(e))) {
   if (e === 'bueno') console.log('\n' + d); const N = +process.argv[3] || 1500, niv = [0, 0, 0], mot = {}; const ap = [0, 0, 0], cu = [0, 0, 0], p = [0, 0, 0];
-  for (let i = 0; i < N; i++) { const s = juega(e, i * 7919 + 1, d); niv[s.ni]++; mot[s.motivo] = (mot[s.motivo] || 0) + 1; for (const t of s.tray) { ap[t.ni] += t.aprob; p[t.ni]++; cu[t.ni] += t.cumplida ? 1 : 0; } }
+  for (let i = 0; i < N; i++) { const s = juega(e, i * 7919 + 1, d); niv[s.ni]++; const fin = s.motivo + (s.despues === 'preso' ? ' y preso' : ''); mot[fin] = (mot[fin] || 0) + 1; for (const t of s.tray) { ap[t.ni] += t.aprob; p[t.ni]++; cu[t.ni] += t.cumplida ? 1 : 0; } }
   if (process.env.VERCAJA) { console.log(e, 'cierre: presupuesto antes, después, gasto fijo, % en rojo'); for (const k in CNT.fin) { const x = CNT.fin[k]; console.log(' ', k, r1(x[1] / x[0]), r1(x[2] / x[0]), r1(x[3] / x[0]), Math.round(x[4] / x[0] * 100) + '%'); } } CNT.fin = {};
   console.log(e.padEnd(9), 'llega a:', niv.map((_, i) => Math.round(niv.slice(i).reduce((a, b) => a + b, 0) / N * 100) + '%').join(' '), '| aprob', ap.map((a, i) => p[i] ? Math.round(a / p[i]) : '-').join(' '), '| promesa', cu.map((a, i) => p[i] ? Math.round(a / p[i] * 100) + '%' : '-').join(' '), JSON.stringify(mot));
 }

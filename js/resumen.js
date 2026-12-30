@@ -16,6 +16,8 @@
   function estilo(x, m, dif, pct) {
     const porTurno = x.obras / Math.max(1, m.h.length - 1);
     if (x.final === 'quiebra') return ['En números rojos', `Dejaste ${x.obras === 1 ? 'una obra' : `${x.obras} obras`} y ni un sol para mantenerlas.`];
+    if (x.final === 'prision') return ['Con chaleco de detenido', 'Los atajos terminaron en una celda.'];
+    if (m.osc >= 2) return ['Por debajo de la mesa', `Hiciste ${m.osc} trampas y alguien lo sabe.`];
     if (m.r >= 60) return ['Al filo de la ley', 'Tomaste atajos y la Fiscalía tomó nota.'];
     if (m.olvido > x.resueltos) return ['Piloto automático', 'Muchos pendientes se quedaron esperando.'];
     if (x.aprob >= 65 && x.cumplida) return ['Palabra cumplida', 'Prometiste, cumpliste y la gente lo sabe.'];

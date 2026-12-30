@@ -68,7 +68,7 @@
     [/^Prometí mejorar (.+?) en (.+), y cumplí/, 'cumpli', 'alto', 't'], [/habla por sí sola/, 'habla', 'hombros'],
     [/^Entregué una obra/, 'obras', 'entrega', 'u'], [/^Entregué (\d+) obra/, 'obras', 'entrega'], [/^¡Falso! Entregué (\d+) obra/, 'obras', 'dedo'], [/no lo son todo/, 'notodo', 'hombros'], [/en atender problemas/, 'plata', 'pecho'], [/no es poner cemento/, 'cemento', 'hombros'],
     [/^Terminé con (\d+)%/, 'encuesta', 'entrega'], [/encuestas no me importan/, 'papelera', 'hombros'],
-    [/^Que revisen todo/, 'contratos', 'entrega'], [/mis abogados/, 'abogados', 'dedo'], [/persecución/, 'persecucion', 'pecho'],
+    [/^Que revisen todo/, 'contratos', 'entrega'], [/mis abogados/, 'abogados', 'dedo'], [/persecución/, 'persecucion', 'pecho'], [/voy a ir a declarar/, 'contratos', 'entrega'], [/^De eso no voy a hablar/, 'persecucion', 'hombros'], [/^No conozco a esa persona/, 'norecuerdo', 'dedo'],
     [/pude evitarlo/, 'deudas', 'pecho'], [/dejan deudas/, 'todosdeben', 'hombros'], [/ni un sol de deuda/, 'cero', 'dedo'],
     [/ejecuté solo el (\d+)%/, 'ejecute', 'pecho'], [/burocracia/, 'papeleo', 'hombros'], [/más de la mitad/, 'mitad', 'dedo'],
     [/^Quedó un problema sin atender\. Resolví (\d+)/, 'pendientes', 'pecho', 'q'], [/^Quedaron (\d+) problemas sin atender\. Resolví (\d+)/, 'pendientes', 'pecho'], [/^Hice lo que pude/, 'pude', 'hombros'], [/ningún problema sin atender/, 'ninguno', 'alto'], [/^Dejé algunos/, 'algunos', 'hombros'],
