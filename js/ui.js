@@ -178,8 +178,14 @@
       ...s.prob.filter(p => !p.hecho).map(p => ({ pos: p.pos, clase: 'prob' + (p.g ? ' marcha' : '') + (nuevos ? ' nuevo' : '') + marcada(p.uid), html: `<span>${ico(N.iconos[p.dim])}</span>${p.g ? ESCENAS.grupo() : ''}`, titulo: `${M.defP(s, p).n}, ${p.lugar}`, toca: toca(p.uid, () => problema(p.uid)) })),
       ...(hayAccidente() ? [{ pos: s.inc.pos, clase: 'prob choque' + marcada('inc'), html: `<span>${ico('choque')}</span>`, titulo: `${M.defA(s).n}, ${s.inc.lugar}`, toca: toca('inc', suceso) }] : []),
       ...publicos().map((l, i) => ({ pos: l.pos, clase: 'lug', centro: true, html: `<span>${ico(TIPO[l.tipo][0])}</span>`, titulo: `Visitar ${l.n}`, toca: () => lugar(i) }))]);
-    pintaCuadras(); AM.pinta(); MAPA.vias(s.obras); VIDA.estado(Object.fromEntries(s.zonas.map(z => [z.id, z]))); VIDA.accidente(hayAccidente() ? { pos: s.inc.pos, moto: M.defA(s).moto } : null);
+    pintaCuadras(); AM.pinta(); MAPA.vias(s.obras); VIDA.estado(Object.fromEntries(s.zonas.map(z => [z.id, z]))); VIDA.accidente(hayAccidente() ? { pos: s.inc.pos, moto: M.defA(s).moto } : null); transforma(N);
   }
+  // Cada zona se ve según cómo está. Si alguna cambió de nivel, se avisa sobre su nombre en el mapa.
+  function transforma(N) {
+    const l = TRANSFORMA.estado(N.fuente, Object.fromEntries(s.zonas.map(z => [z.id, M.calidad(s, z)])), '-' + s.seed + '-' + s.ni); if (!l.length) return;
+    setTimeout(() => { if (s && MAPA.cual === N.fuente) for (const c of l) MAPA.salta(c.z, c.a > c.de ? `Ahora es ${TRANSFORMA.NOMBRE[c.a].toLowerCase()}` : `Bajó a ${TRANSFORMA.NOMBRE[c.a].toLowerCase()}`, c.a > c.de); }, 700);
+  }
+  function comoSeVe(z) { const x = TRANSFORMA.explica(M.calidad(s, z)); return `<p class="nota aspecto n${x.n}"><b>Se ve: ${x.t.toLowerCase()}.</b> ${x.sig ? `Sube ${x.sig.falta} ${x.sig.falta === 1 ? 'punto' : 'puntos'} en promedio para que sea ${x.sig.t.toLowerCase()}.` : 'Es el nivel más alto. Mantenla así.'}</p>`; }
   // Calles de tierra, en obra y pavimentadas. Mientras se elige, también las demás cuadras de esa zona.
   function pintaCuadras() {
     const N = M.nivel(s); if (N.id !== 'distrito' || !CALLES.redes[N.fuente]) return MAPA.cuadras([]); const E = CALLES.estados(s), R = CALLES.arma(N.fuente), l = [];
@@ -533,6 +539,7 @@
     MAPA.vuela((pr[0] || ob[0] || mias[0] || {}).pos);
     pon(`<button class="volver" data-a="v">Volver</button><div><h2>${e(d.n)}</h2><p>Aprobación ${Math.round(z.a)}%. Lo que más les importa: ${N.temas[d.prio].toLowerCase()}.</p></div>
       <div class="lista">${N.temas.map((t, i) => `<div class="ind"><span>${t}</span><div class="barra"><i style="width:${z.q[i]}%;background:${MAPA.color(z.q[i])}"></i></div><b>${Math.round(z.q[i])}</b></div>`).join('')}</div>
+      ${comoSeVe(z)}
       ${pr.map(p => `<button class="fila" data-a="prob" data-v="${p.uid}"><span class="ico" style="background:var(--rojo)">${ico(N.iconos[p.dim])}</span><span><b>${e(M.defP(s, p).n)}</b><small>${e(p.lugar)}</small></span></button>`).join('')}
       ${mias.map(o => `<p class="nota">${e(o.n)}, ${e(o.lugar)}: ${o.lista ? 'terminada' : `${M.avance(o).p}% de avance`}.</p>`).join('')}
       <h3>Obras posibles</h3>${cupo()}${GU.on() ? `<p class="chico gris">Se paga por etapas, con tu partida de obras. Puedes comprometer hasta ${M.soles(s, paraObra())}.</p>` : ''}${s.deuda ? '<p class="nota mal">Con deudas no puedes empezar obras. Págalas en Ingresos.</p>' : s.libres ? '' : '<p>Ya iniciaste el máximo de obras de este periodo. Vuelve en el siguiente.</p>'}<p class="chico gris">La licitación se atrasa si a quien dirige el servicio le falta capacidad. La adjudicación directa es rápida, pero sube tu riesgo legal y le gusta menos al ${s.ni === 2 ? 'Congreso' : 'concejo'}.</p>
@@ -795,7 +802,7 @@
   }
 
   // ---------- arranque ----------
-  async function fondo() { try { MAPA.marca([]); MAPA.cuadras([]); const N = elegido(); await MAPA.abre(N); if (N !== elegido()) return; MAPA.vias([]); if (!s) MAPA.pinta(Object.fromEntries(N.zonas.map(z => [z.id, M.calidad({ ni: 0, dist: N.fuente }, { id: z.id, q: z.q })]))); } catch (x) { console.warn(x); } MAPA.encuadra(undefined, true, 'fija'); }
+  async function fondo() { try { MAPA.marca([]); MAPA.cuadras([]); const N = elegido(); await MAPA.abre(N); if (N !== elegido()) return; MAPA.vias([]); if (!s) { const v = Object.fromEntries(N.zonas.map(z => [z.id, M.calidad({ ni: 0, dist: N.fuente }, { id: z.id, q: z.q })])); MAPA.pinta(v); TRANSFORMA.estado(N.fuente, v); } } catch (x) { console.warn(x); } MAPA.encuadra(undefined, true, 'fija'); }
   async function arranca(d) {
     if (CUENTA.activa && !(d && d.s)) await CUENTA.trae(4000);          // si seguiste en otro equipo, primero llega esa partida
     if (typeof maplibregl === 'undefined') globalThis.maplibregl = {}; MAPA.init('mapa', zona); botonCamara();

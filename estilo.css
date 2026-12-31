@@ -463,3 +463,6 @@ em.gana,em.pierde{position:absolute;left:0;top:100%;margin-top:12px;font:400 19p
 .inicio #camara,.inicio #ajuste-camara,#juego:has(#ceremonia) #camara,#juego:has(#ceremonia) #ajuste-camara{display:none}
 @media(min-width:861px){#vermapa{left:calc((100% - var(--zona)) / 2)}}
 @media(max-width:860px){#vermapa{left:auto;right:12px;bottom:calc(var(--abajo,0px) + 12px);translate:none}#camara,#ajuste-camara{display:none}}
+
+
+#resumen .cambio2 .espera{font-size:16px;opacity:.85}#resumen .cambio2 .cuantas{font-size:16px}

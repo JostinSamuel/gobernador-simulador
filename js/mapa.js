@@ -190,10 +190,11 @@
       .then(() => g.VIDA && sigue() && VIDA.inicia(map, d, N.fuente, () => pad, sigue)).catch(e => console.warn('calles', e.message)).then(() => { if (sigue()) for (const l of NOMBRES) if (map.getLayer(l)) map.moveLayer(l); });
   }
   // Llegaron o se soltaron cuadros de la ciudad: actualiza el suelo, los usos, las calles y los lugares
+  const suZona = new WeakMap(), zonaDe = c => { if (!suZona.has(c)) suZona.set(c, CIUDAD.zonaDe(c[c.length >> 1]) || ''); return suZona.get(c); };      // para pintar cada calle y parque según el nivel de su zona
   function llega(l) {
     if (!map.getSource('vias')) return; const pon = (s, f) => map.getSource(s).setData(FC(l.flatMap(f)));
-    pon('suelo', X => X.U.map(c => F({ type: 'Polygon', coordinates: c }))); pon('usos', X => X.Z.map(([c, a]) => F({ type: 'Polygon', coordinates: a }, { c })));
-    pon('vias', X => X.S.map(([k, n, c]) => F({ type: 'LineString', coordinates: c }, { k, n: n || '' })));
+    pon('suelo', X => X.U.map(c => F({ type: 'Polygon', coordinates: c }))); pon('usos', X => X.Z.map(([c, a]) => F({ type: 'Polygon', coordinates: a }, { c, z: zonaDe(a[0]) })));
+    pon('vias', X => X.S.map(([k, n, c]) => F({ type: 'LineString', coordinates: c }, { k, n: n || '', z: zonaDe(c) })));
     pon('lugares', X => X.P.map(([t, n, x, y, c]) => F({ type: 'Point', coordinates: [x, y] }, { i: `p|${t}|${n}`, o: ORDEN.indexOf(t) - c, t })));
   }
   // Nombres de calles y lugares. Cada uno se dibuja en un lienzo la primera vez que hace falta, así no se necesita un servidor de letras.
@@ -224,7 +225,7 @@
     // Al acercarse, la foto detallada del distrito o de la ciudad que se mira, y encima la ciudad en 3D
     foto('foto', FT.lima, 'datos/satelite-lima.webp'); map.setPaintProperty('foto', 'raster-opacity', pais ? ['interpolate', ['linear'], ['zoom'], 8.6, 0, 9.6, 1] : 1); lugarFoto = 'lima'; fotos = FT;
     for (const s of ['suelo', 'usos', 'vias', 'lugares']) src(s, FC([])); map.addLayer({ id: 'suelo', type: 'fill', source: 'suelo', paint: { 'fill-color': '#d3e2ac', 'fill-opacity': cerca(0, 1), 'fill-antialias': false } }); ALTURA.sombras(undefined, LADERA()); map.setLayerZoomRange('ladera', 10, 24); capasCiudad();
-    src('miembros', FC(fs)); map.addLayer({ id: 'miembros', type: 'fill', source: 'miembros', paint: { 'fill-color': '#fff', 'fill-opacity': cerca(.36, .05) } });
+    gobierna = fs; src('miembros', FC(fs)); map.addLayer({ id: 'miembros', type: 'fill', source: 'miembros', paint: { 'fill-color': '#fff', 'fill-opacity': cerca(.36, .05) } });
     map.addLayer({ id: 'lmiembros', type: 'line', source: 'miembros', paint: { 'line-color': '#fff', 'line-width': 1, 'line-opacity': cerca(.55, .3) } });
     src('limites', FC(lz[N.fuente].map(b => F(b)))); map.addLayer({ id: 'limites', type: 'line', source: 'limites', paint: { 'line-color': '#fff', 'line-width': 2.4, 'line-opacity': cerca(.95, .5) } });
     map.addLayer({ id: 'elegida', type: 'line', source: 'miembros', filter: ['==', ['get', 'id'], ''], paint: { 'line-color': '#ffc933', 'line-width': 3.5 } }); letras(); cx = null; sigueCiudad();
@@ -233,7 +234,7 @@
   // En Lima y el Perú la ciudad 3D se arma alrededor de donde se mira: al ir lejos se cambia de centro, para que las casas no se corran de su sitio
   // El relieve se prende al acercarse: de lejos no se nota y cuesta más
   function relieve() { if (!vivo || !nivel || nivel === 'distrito' || !map.getSource('miembros')) return; const z = map.getZoom(); if (z > 11.2) ALTURA.pon(); else if (z < 10.8) ALTURA.quita(); }
-  let cx = null, fotos = null, lugarFoto = '';
+  let gobierna = [], cx = null, fotos = null, lugarFoto = '';
   function sigueCiudad() {
     if (!vivo || !nivel || nivel === 'distrito' || !map.getSource('miembros')) return; const c = map.getCenter(), z = map.getZoom();
     // Foto de la ciudad que se mira y, más cerca, la del distrito: la más chica que contenga el centro
@@ -243,7 +244,7 @@
     }
     if (z < CIUDAD.DESDE - .4) return; if (cx && Math.hypot((c.lng - cx[0]) * 108.8, (c.lat - cx[1]) * 110.6) < 9) return;
     const O = cx = [c.lng, c.lat], sigue = () => cx === O && !!map.getSource('miembros'); let l = []; if (g.VIDA) VIDA.para(); if (map.getLayer('vida')) map.removeLayer('vida'); CIUDAD.quita(); llega([]);
-    CIUDAD.pon(map, { meta: { caja: [cx, cx] }, zonas: [] }, () => 'nombres0', x => { l = x; llega(x); if (g.VIDA) VIDA.cuadros(x); }).then(() => g.VIDA && sigue() && VIDA.ciudad(map, O, () => pad, sigue)).then(() => sigue() && g.VIDA && VIDA.cuadros(l)).catch(e => console.warn('ciudad', e.message));
+    CIUDAD.pon(map, { meta: { caja: [cx, cx] }, zonas: gobierna }, () => 'nombres0', x => { l = x; llega(x); if (g.VIDA) VIDA.cuadros(x); }).then(() => g.VIDA && sigue() && VIDA.ciudad(map, O, () => pad, sigue)).then(() => sigue() && g.VIDA && VIDA.cuadros(l)).catch(e => console.warn('ciudad', e.message));
   }
   function rotulo(id, n, pos) {
     const el = document.createElement('button'); el.type = 'button'; el.className = 'rotulo'; el.setAttribute('aria-label', n); el.append(Object.assign(document.createElement('span'), { textContent: n }), document.createElement('b'));
@@ -316,5 +317,7 @@
   const rotulosVisibles = v => { for (const k in rotulos) rotulos[k].el.hidden = !v; };
   // Suma algo a la etiqueta de cada zona, como cuántas patrullas tiene. Sin `v`, lo quita.
   function junto(v) { for (const k in rotulos) { const el = rotulos[k].el; let u = el.querySelector('u'); if (!v || !v[k]) { if (u) u.remove(); continue; } if (!u) { u = document.createElement('u'); el.append(u); } u.className = v[k].mal ? 'mal' : ''; u.innerHTML = v[k].html; } }
-  g.MAPA = { junto, recorre, lamina, centra, cuadras, asfalta, calles, elegidas, pincel: ponPincel, init, abre, pinta, marca, vias, vuela, entra, elige, votos, salta, encuadra, color, rotulosVisibles, margen: p => { pad = p; if (vivo) { map.resize(); ofrece(); } }, ponCamara, get camara() { return camara; }, lee, get vivo() { return vivo; }, get map() { return map; } };
+  // Mientras se toma una foto de la ciudad se quitan los nombres
+  const fotografia = v => { for (const l of [...NOMBRES, 'lzonas', 'distrito', 'elegida']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', v || modo && NOMBRES.includes(l) ? 'none' : 'visible'); };
+  g.MAPA = { fotografia, junto, recorre, lamina, centra, cuadras, asfalta, calles, elegidas, pincel: ponPincel, init, abre, pinta, marca, vias, vuela, entra, elige, votos, salta, encuadra, color, rotulosVisibles, margen: p => { pad = p; if (vivo) { map.resize(); ofrece(); } }, ponCamara, get camara() { return camara; }, lee, corazon: () => nivel === 'distrito' && datos ? corazon() : null, get cual() { return cual; }, get vivo() { return vivo; }, get map() { return map; } };
 })(globalThis);

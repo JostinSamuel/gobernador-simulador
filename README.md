@@ -199,3 +199,11 @@ Los plazos, costos y puntos son números de juego. Es real quién aprueba qué, 
 - Inventado: la portada del día. No corresponde a ningún diario real.
 
 Datos de mapa: © colaboradores de OpenStreetMap y Overture Maps Foundation (ODbL). Relieve: Terrain Tiles en AWS. Foto satelital: contiene datos modificados de Copernicus Sentinel 2021-2026. Fotos del Perú y de las 14 ciudades: © ESA WorldCover 2021 (CC BY 4.0).
+
+## La ciudad se transforma
+
+Cada zona se ve según su puntaje (`MOTOR.calidad`): descuidada, arreglada (como se vio siempre), moderna y del futuro. `js/transforma.js` tiene los puntajes desde los que empieza cada nivel (`DESDE`), los colores del suelo (`TONO`) y las torres; `js/ciudad.js` dibuja las casas de cada nivel.
+
+- Las torres salen al borde de las avenidas de cada distrito y reemplazan a las casas que estaban ahí. En Lima y el Perú cambian las casas, pero no hay torres.
+- Con Chorrillos entero en el nivel más alto aparece una isla frente a la costa (`ISLA_DE`).
+- El resumen del mandato en el distrito trae una foto del antes y el después. Usa `m.c0` y `m.c1`, los puntajes al empezar y al cerrar; las partidas guardadas antes no los tienen y se saltan esa pantalla.

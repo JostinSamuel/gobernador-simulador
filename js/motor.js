@@ -182,7 +182,7 @@
     s.dec = { id: d.id, z: peor, hecha: false };
   }
   // Memoria del mandato, para el resumen final: popularidad y presupuesto por turno, dinero que entró y salió, aciertos y desaciertos
-  function abreMemoria(s) { s.m = { h: [[r1(aprob(s)), r2(s.p)]], entra: 0, sale: 0, bien: 0, total: 0, nota: [], olvido: 0, directas: 0, por: {}, q0: [0, 1, 2, 3].map(i => Math.round(media(s, i))) }; }
+  function abreMemoria(s) { s.m = { h: [[r1(aprob(s)), r2(s.p)]], entra: 0, sale: 0, bien: 0, total: 0, nota: [], olvido: 0, directas: 0, por: {}, q0: [0, 1, 2, 3].map(i => Math.round(media(s, i))), c0: s.zonas.map(z => [z.id, Math.round(calidad(s, z))]) }; }
   const r1 = x => Math.round(x * 10) / 10, r2 = x => Math.round(x * 100) / 100;
   // Cuánto ayudó o dañó algo, sumando sus efectos con un peso por indicador
   const PESO = { q: .4, z: .4, Z: 2, a: .8, A: 4, c: .4, r: -.7, h: 1.4, $: 2.5, i: 25, v: 0, f: -.3, w: -.4, m: -6 };
@@ -861,7 +861,7 @@
     const o = s.obras.filter(o => o.lista).sort((a, b) => b.d - a.d)[0];
     const x = { ni: s.ni, cargo: genero(s, f.cargo), corto: f.corto, de: f.inicio[0], a: fecha(s).anio - (fecha(s).k ? 0 : 1), aprob: Math.round(aprob(s)), obras: s.hechas, resueltos: s.resueltos, deuda: s.deuda || 0, promesa: s.promesa && s.promesa.n, cumplida: cump, ej: s.ejFin, prom: z ? [Math.min(Math.floor(z.q[s.promesa.dim]), cump ? 100 : s.promesa.meta - 1), s.promesa.meta] : null, obra: o && art(`${o.n.toLowerCase()} en ${o.lugar}`), final, voto: s.votoGanado || null, modo: s.anual ? 'rapida' : s.modo, caso: !!s.osc.caso || final === 'fiscalia' };          // `modo` y `caso` son para el puntaje (logros.js)
     x.a = Math.max(x.a, x.de); const w = s.m;
-    x.m = { ...w, entra: r2(w.entra), sale: r2(w.sale), q1: [0, 1, 2, 3].map(i => Math.round(media(s, i))), z: s.zonas.map(z => [z.id, Math.round(z.a)]), obras: s.obras.filter(o => o.lista).map(o => [o.n, o.lugar, o.pos]), r: Math.round(s.r), con: Math.round(s.con), ultimo: periodos(s, w.h.length - 1) };
+    x.m = { ...w, entra: r2(w.entra), sale: r2(w.sale), q1: [0, 1, 2, 3].map(i => Math.round(media(s, i))), c1: s.zonas.map(z => [z.id, Math.round(calidad(s, z))]), z: s.zonas.map(z => [z.id, Math.round(z.a)]), obras: s.obras.filter(o => o.lista).map(o => [o.n, o.lugar, o.pos]), r: Math.round(s.r), con: Math.round(s.con), ultimo: periodos(s, w.h.length - 1) };
     s.tray.push(x); return x;
   }
   function fin(s, motivo, n) { registra(s, motivo); s.noticias = n || []; s.fase = 'fin'; s.motivo = motivo; mira(s, 'Dejas el cargo antes de tiempo', () => s.h = lim(s.h - 15)); epilogo(s); return { n: n || [], fin: motivo }; }
