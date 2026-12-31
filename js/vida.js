@@ -12,7 +12,7 @@
     auto: { l: 4.3, w: 1.9, h: .85, v: 10, p: 50 }, combi: { l: 5.6, w: 2.1, h: 2.2, v: 9, p: 20 }, bus: { l: 11, w: 2.6, h: 3, v: 8, p: 9 }, moto: { l: 2.7, w: 1.4, h: 1.6, v: 7, p: 16 }, camion: { l: 7.5, w: 2.4, h: 2.6, v: 7, p: 5 }
   };
   const ANCHO = [6.2, 5, 4, 3.2, 2.4];           // del eje al borde de la vereda, por tipo de vía
-  let map, capa = null, on = true, reloj = 0, ultimo = 0, cuadro = 0, D = null, listo = false, escena = null, choque = null, estado = {}, pad = () => ({}), fps = 30, carga = 1, lentos = 0, toque = performance.now();
+  let map, capa = null, on = true, reloj = 0, ultimo = 0, cuadro = 0, D = null, listo = false, escena = null, choque = null, estado = {}, pad = () => ({}), fps = 30, lentos = 0, toque = performance.now();
   let autos = [], gente = [], fijos = [], V = null, giro = 0;
   try { on = localStorage.getItem('gobernanza-calles') !== 'no'; } catch { }
 
@@ -217,34 +217,73 @@
         this.b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.b); gl.bufferData(gl.ARRAY_BUFFER, buf.byteLength, gl.DYNAMIC_DRAW);
         [[2, 3, 0], [3, 3, 3], [4, 2, 6], [5, 3, 8]].forEach(([i, t, o]) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, t, gl.FLOAT, false, F * 4, o * 4); gl.vertexAttribDivisor(i, 1); }); gl.bindVertexArray(null);
       },
-      onRemove(_, gl) { if (this.P) { gl.deleteProgram(this.P); gl.deleteBuffer(this.a); gl.deleteBuffer(this.b); gl.deleteVertexArray(this.vao); } },
+      onRemove(_, gl) { sueltaFoto(gl); if (this.P) { gl.deleteProgram(this.P); gl.deleteBuffer(this.a); gl.deleteBuffer(this.b); gl.deleteVertexArray(this.vao); } },
       render(gl, args) {
-        if (!this.P || !listo || !on || D.hechos && map.getZoom() < CIUDAD.DESDE) return; paso(); if (!n) return;
+        if (!this.P || !listo || !on || D.hechos && map.getZoom() < CIUDAD.DESDE) return;
         const M = args.defaultProjectionData ? args.defaultProjectionData.mainMatrix : args, la = D.O[1] * Math.PI / 180, ox = (D.O[0] + 180) / 360, oy = (1 - Math.asinh(Math.tan(la)) / Math.PI) / 2, sx = 1 / (360 * D.kx), sy = -1 / (360 * Math.cos(la) * D.ky), sz = sx, m = new Float32Array(16);
         for (let i = 0; i < 4; i++) { m[i] = M[i] * sx; m[4 + i] = M[4 + i] * sy; m[8 + i] = M[8 + i] * sz; m[12 + i] = M[i] * ox + M[4 + i] * oy + M[12 + i]; }
-        gl.useProgram(this.P); gl.uniformMatrix4fv(this.u, false, m); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
+        this.m = m; if (foto !== 'pide') { paso(); this.dibuja(gl); } else if (!toma(gl)) { sinFoto = true; sueltaFoto(gl); }
+      },
+      dibuja(gl) {
+        if (!n) return; gl.useProgram(this.P); gl.uniformMatrix4fv(this.u, false, this.m); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
         gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, buf, 0, n * F); gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, n); gl.bindVertexArray(null);
       }
     };
   }
 
+  // ---------- mapa en pausa ----------
+  // Con el mapa quieto no se vuelve a dibujar la ciudad: se guarda una foto de lo dibujado, con su profundidad, y otra ya con los nombres. Entre las dos solo se mueven autos y gente. Cualquier cambio del mapa las descarta.
+  let foto = '', F0 = null, sinFoto = false, seguido = null;      // foto: '' no hay, 'pide' el próximo cuadro se guarda, 'lista'
+  const calma = () => !sinFoto && !map.isMoving() && performance.now() - parado > 300 && map.loaded() && !CIUDAD.info.falta && !CIUDAD.info.crecen && !(escena && MAPA.camara === 'cine'); let parado = 0;
+  function sueltaFoto(gl) { foto = ''; if (!F0) return; gl.deleteFramebuffer(F0.fb); gl.deleteTexture(F0.c); gl.deleteTexture(F0.d); gl.deleteTexture(F0.n); gl.deleteFramebuffer(F0.fn); gl.deleteProgram(F0.P); gl.deleteVertexArray(F0.v); F0 = null; }
+  function copia(gl, a, que) { const { w, h } = F0; gl.disable(gl.SCISSOR_TEST); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, a); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, que, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
+  function toma(gl) {
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; while (gl.getError()) if (gl.isContextLost()) return false;
+    if (F0 && (F0.w !== w || F0.h !== h)) { sueltaFoto(gl); }
+    if (!F0) {
+      const P = gl.createProgram(), tex = (f, a, b) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, f, w, h); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); return t; };
+      for (const [t, s] of [[gl.VERTEX_SHADER, `#version 300 es
+  void main(){ gl_Position=vec4(vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.),0.,1.); }`], [gl.FRAGMENT_SHADER, `#version 300 es
+  precision highp float; precision highp sampler2D; uniform sampler2D c; uniform sampler2D d; uniform sampler2D n; uniform bool letras; out vec4 o; void main(){ ivec2 p=ivec2(gl_FragCoord.xy); o=texelFetch(c,p,0); if(letras){ vec4 e=texelFetch(n,p,0); if(all(lessThan(abs(e-o),vec4(.01)))) discard; o=e; } gl_FragDepth=texelFetch(d,p,0).r; }`]]) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(P, x); }
+      gl.linkProgram(P); gl.activeTexture(gl.TEXTURE0); F0 = { w, h, P, v: gl.createVertexArray(), c: tex(gl.RGBA8), d: tex(gl.DEPTH24_STENCIL8), n: tex(gl.RGBA8), fb: gl.createFramebuffer(), fn: gl.createFramebuffer(), l: gl.getUniformLocation(P, 'letras') }; gl.useProgram(P); gl.uniform1i(gl.getUniformLocation(P, 'c'), 0); gl.uniform1i(gl.getUniformLocation(P, 'd'), 1); gl.uniform1i(gl.getUniformLocation(P, 'n'), 2);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, F0.fn); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, F0.n, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, F0.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, F0.c, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.TEXTURE_2D, F0.d, 0);
+    }
+    copia(gl, F0.fb, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); return F0.ya = !gl.getError() && gl.getProgramParameter(F0.P, gl.LINK_STATUS);
+  }
+  // Un cuadro barato: la foto de fondo y encima la vida de las calles
+  function solo() {
+    const pi = map.painter, gl = pi.context.gl; paso(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, F0.w, F0.h); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.STENCIL_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.colorMask(true, true, true, true);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.ALWAYS); gl.depthRange(0, 1); gl.useProgram(F0.P); gl.uniform1i(F0.l, 0); [F0.c, F0.d, F0.n].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.bindVertexArray(F0.v); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.depthFunc(gl.LEQUAL); gl.depthRange(...(pi.depthRangeFor3D || [0, 1])); capa.dibuja(gl);
+    gl.disable(gl.DEPTH_TEST); gl.useProgram(F0.P); gl.uniform1i(F0.l, 1); gl.bindVertexArray(F0.v); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); for (const i of [2, 1, 0]) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } pi.context.setDirty(); fotos++;
+  }
+  let fotos = 0;
+  function sigueMapa() {
+    if (seguido === map) return; seguido = map; map.on('moveend', () => parado = performance.now());
+    map.on('render', () => { if (foto !== 'pide' || !F0 || !F0.ya || !capa || !listo || !on) { const p = foto === 'pide'; foto = ''; if (p) map.triggerRepaint(); return; } F0.ya = false; const gl = map.painter.context.gl; copia(gl, F0.fn, gl.COLOR_BUFFER_BIT); foto = 'lista'; solo(); });
+  }
+
   // ---------- ritmo ----------
   function paso() {
     const t = performance.now(), dt = quieto() ? 0 : Math.min(.12, (t - ultimo) / 1000); if (ultimo && dt < .012 && dt > 0) return; ultimo = t; reloj += dt; mira();
-    const cerca = V.z > 14.2, m = movil(), na = Math.round((m ? 90 : 210) * carga * (cerca ? lim(V.R / 700, .3, 1) : 1)), np = cerca ? Math.round((m ? 80 : 190) * carga * (escena ? .35 + escena.animo * .9 : .7)) : 0;
+    const cerca = V.z > 14.2, m = movil(), na = Math.round((m ? 90 : 210) * CALIDAD.v.vida * (cerca ? lim(V.R / 700, .3, 1) : 1)), np = cerca ? Math.round((m ? 80 : 190) * CALIDAD.v.vida * (escena ? .35 + escena.animo * .9 : .7)) : 0;
     const ajusta = (l, k, crea) => { while (l.length > k) l.pop(); for (let i = l.length; i < k; i++) { const x = crea(); if (!x) break; l.push(x); } };
     if (V.l.length) { ajusta(autos, na, nace); ajusta(gente, np, llega); }
     const esc = Math.max(1.05, Math.min(18, 4.5 * V.mpp / 4.4)); mueveAutos(dt, esc); mueveGente(dt); if (choque) for (const p of choque.gente) p.f = 1; arma();
   }
-  // Pide cuadros a un ritmo fijo. Si el equipo no llega, baja el ritmo y después la cantidad.
+  // Pide cuadros a un ritmo fijo. Si el equipo no llega, baja el ritmo, y lo recupera cuando vuelve a ir holgado. La cantidad de autos y gente la da CALIDAD.
+  let vez = 0;
   function late() {
-    clearTimeout(cuadro); if (!capa || !listo || !on || quieto()) return; const t0 = performance.now(), dormido = document.hidden || !escena && t0 - toque > 90000 || D.hechos && map.getZoom() < CIUDAD.DESDE;
+    clearTimeout(cuadro); const mio = ++vez; if (!capa || !listo || !on || quieto()) return; sigueMapa(); const t0 = performance.now(), dormido = document.hidden || !escena && t0 - toque > 90000 || D.hechos && map.getZoom() < CIUDAD.DESDE;
     if (dormido) { cuadro = setTimeout(late, 700); ultimo = 0; return; }
     if (escena && MAPA.camara === 'cine' && !quieto() && !map.isMoving() && t0 - toque > 2500) map.easeTo({ bearing: map.getBearing() + .12 * 30 / fps, around: escena.pos, duration: 0 });
-    map.once('render', () => {
-      const d = performance.now() - t0; lentos = lentos * .92 + d * .08; if (lentos > 1000 / fps * 1.1) { if (fps > 14) { fps = fps > 24 ? 20 : 13; lentos = 0; } else if (carga > .35) { carga *= .7; lentos = 0; } }
+    const tope = CALIDAD.v.fps; fps = Math.min(fps, tope); const sigue = () => {
+      if (mio !== vez) return; const d = performance.now() - t0; if (d < 400) lentos = lentos ? lentos * .92 + d * .08 : d; if (lentos > 1000 / fps * 1.1 && fps > 14) { fps = fps > 24 ? 20 : 13; lentos = 0; } else if (lentos && lentos < 500 / fps && fps < tope) { fps = Math.min(tope, fps < 20 ? 20 : 30); lentos = 0; }
       cuadro = setTimeout(late, Math.max(4, 1000 / fps - d));
-    }); map.triggerRepaint();
+    };
+    if (foto === 'lista') return void requestAnimationFrame(() => { if (mio !== vez) return; if (foto === 'lista' && capa && listo && on) solo(); sigue(); });
+    if (calma()) foto = 'pide'; map.once('render', sigue); map.triggerRepaint();
   }
   ['pointerdown', 'wheel', 'keydown'].forEach(e => addEventListener(e, () => toque = performance.now(), { passive: true }));
 
@@ -258,7 +297,7 @@
     map = mapa; pad = margen; const v = await MAPA.lee('datos/ciudad/vida.json'); if (!sigue()) return; para();
     D = { ...plano(O), hechos: new Map(), vida: v }; lista = Object.keys(TIPOS); listo = true; capa = hazCapa(); try { map.addLayer(capa, 'nombres0'); } catch (e) { console.warn('calles', e.message); capa = null; return; } late();
   }
-  function para() { clearTimeout(cuadro); listo = false; capa = null; D = null; autos = []; gente = []; fijos = []; escena = null; choque = null; V = null; n = 0; }
+  function para() { clearTimeout(cuadro); vez++; foto = ''; listo = false; capa = null; D = null; autos = []; gente = []; fijos = []; escena = null; choque = null; V = null; n = 0; }
   let choquePos = null;
   function accidente(o) {         // {pos, moto} o null
     if (o && choque && choquePos && choquePos.pos === o.pos) return; choquePos = o; choque = null; if (!o || !D) { if (map && capa) map.triggerRepaint(); return; }
@@ -275,7 +314,6 @@
   g.VIDA = {
     inicia, ciudad, cuadros, para, abre, accidente, estado: z => { estado = z; CIUDAD.parques(z); if (V && listo) planta(); }, get on() { return on; },
     activa(x) { on = x; try { localStorage.setItem('gobernanza-calles', x ? 'si' : 'no'); } catch { } if (map) map.triggerRepaint(); late(); },
-    prueba(f, c) { fps = f; carga = c; lentos = -1e9; },      // fija el ritmo en las pruebas, sin ajuste automático
-    get info() { return { autos: autos.length, gente: gente.length, cajas: n, fps, carga, lentos, V: V && { R: V.R, z: V.z, l: V.l.length }, luces: D && D.luces.length }; }
+    get info() { return { autos: autos.length, gente: gente.length, cajas: n, fps, lentos, foto, fotos, sinFoto, V: V && { R: V.R, z: V.z, l: V.l.length }, luces: D && D.luces.length }; }
   };
 })(globalThis);

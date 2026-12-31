@@ -54,9 +54,9 @@
   function init(el, toca) {
     alTocar = toca; el = document.getElementById(el);
     try {
-      map = new maplibregl.Map({ container: el, attributionControl: false, center: [-77.008, -12.192], zoom: 12.2, pitch: 48, bearing: -18, maxPitch: 65, minZoom: 2.5, maxZoom: 19, antialias: true,
+      map = new maplibregl.Map({ container: el, pixelRatio: CALIDAD.nitidez(), attributionControl: false, center: [-77.008, -12.192], zoom: 12.2, pitch: 48, bearing: -18, maxPitch: 65, minZoom: 2.5, maxZoom: 19, antialias: true,
         style: { version: 8, sources: {}, layers: [{ id: 'fondo', type: 'background', paint: { 'background-color': '#eadcbf' } }] } });
-      vivo = true; ALTURA.inicia(map); const lejos = () => el.classList.toggle('lejos', nivel === 'distrito' ? map.getZoom() < 13.3 : map.getZoom() < 5.4); map.on('zoom', lejos); map.on('idle', lejos); map.on('moveend', () => { relieve(); sigueCiudad(); }); map.on('render', ALTURA.apoya); listo = new Promise(r => map.once('load', r)); map.on('styleimagemissing', e => dibujaNombre(e.id)); map.on('error', e => /abort/i.test(e.error && e.error.message) || console.warn('mapa', e.error && e.error.message));
+      vivo = true; ALTURA.inicia(map); CALIDAD.inicia(map); const lejos = () => el.classList.toggle('lejos', nivel === 'distrito' ? map.getZoom() < 13.3 : map.getZoom() < 5.4); map.on('zoom', lejos); map.on('idle', lejos); map.on('moveend', () => { relieve(); sigueCiudad(); }); map.on('render', ALTURA.apoya); listo = new Promise(r => map.once('load', r)); map.on('styleimagemissing', e => dibujaNombre(e.id)); map.on('error', e => /abort/i.test(e.error && e.error.message) || console.warn('mapa', e.error && e.error.message));
       map.on('click', e => { if (modo) return modo.punto ? modo.punto([e.lngLat.lng, e.lngLat.lat], 78271.5 * Math.cos(e.lngLat.lat * Math.PI / 180) / 2 ** map.getZoom()) : tocaCuadra(e.point, true); const c = ['zonas', 'miembros'].filter(l => map.getLayer(l)); if (!c.length) return; const f = map.queryRenderedFeatures(e.point, { layers: c })[0]; if (f && f.properties.id && f.properties.id !== 'morro') alTocar(f.properties.id); });
       escuchaPincel(); creaBoton(el);
     } catch (e) { vivo = false; el.classList.add('sinmapa'); console.warn('Sin WebGL', e.message); }
