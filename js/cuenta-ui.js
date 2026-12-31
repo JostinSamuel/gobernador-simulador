@@ -3,7 +3,9 @@
   const Q = CUENTA, LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname), HAY = !!g.GOOGLE_CLIENTE || LOCAL, MODO = { rapida: 'Carrera rápida', detallada: 'Gestión detallada' };
   // Google no deja entrar desde el navegador que traen dentro algunas aplicaciones
   const DENTRO = /FBAN|FBAV|Instagram|musical_ly|BytedanceWebview|TikTok|Twitter|Line\/|; wv\)/i.test(navigator.userAgent), AVISO = '<a href="privacidad.html" target="_blank" rel="noopener">Qué guardamos y cómo borrarlo</a>';
-  let guion = null; const carga = () => guion = guion || new Promise((si, no) => { const x = document.createElement('script'); x.src = 'https://accounts.google.com/gsi/client'; x.async = true; x.onload = si; x.onerror = () => { guion = null; x.remove(); no(Error('No se pudo cargar el botón de Google. Revisa tu conexión o tu bloqueador de anuncios.')); }; document.head.append(x); });
+  // Algunos bloqueadores de anuncios dejan la página sin window.open y el botón de Google no hace nada. Ahí se usa la ventana de cuentas del propio navegador (FedCM), si la tiene.
+  const VENTANA = () => typeof g.open === 'function', NATIVA = 'IdentityCredential' in g, SIN = 'Tu bloqueador de anuncios impide abrir la ventana de Google. Desactívalo para esta página, recárgala y vuelve a intentar.';
+  let guion = null, listo = false, alEntrar = () => { }; const carga = () => guion = guion || new Promise((si, no) => { const x = document.createElement('script'); x.src = 'https://accounts.google.com/gsi/client'; x.async = true; x.onload = si; x.onerror = () => { guion = null; x.remove(); no(Error('No se pudo cargar el botón de Google. Revisa tu conexión o tu bloqueador de anuncios.')); }; document.head.append(x); });
   // J: { M, e, ico, get s, get/set ocupado, abierta(), llega(), alCerrar() }
   g.CUENTAUI = J => {
     const { M, e } = J, juego = document.getElementById('juego'); let ab = null;
@@ -37,7 +39,8 @@
         ${otra ? '<button type="button" class="btn sec" data-c="sin">Seguir sin cuenta en este equipo</button>' : ''}<p class="chico gris">Es opcional. No guardamos tu correo ni tu nombre de Google. ${AVISO}.</p>`, { prueba: v => tras('prueba:' + v), sin: async () => { await Q.salir(); recarga(); } });
       const caja = ab.el.querySelector('.google'), yo = ab; if (!caja) return;
       carga().then(() => {
-        if (ab !== yo || !caja.isConnected) return; const G = google.accounts.id; caja.innerHTML = '<div></div>'; G.initialize({ client_id: g.GOOGLE_CLIENTE, ux_mode: 'popup', auto_select: false, callback: r => haz(() => tras(r.credential)) });
+        if (ab !== yo || !caja.isConnected) return; const G = google.accounts.id; if (!VENTANA() && !NATIVA) throw Error(SIN); caja.innerHTML = '<div></div>'; alEntrar = r => haz(() => tras(r.credential));
+        if (!listo) { listo = true; G.initialize({ client_id: g.GOOGLE_CLIENTE, ux_mode: 'popup', auto_select: false, use_fedcm_for_button: !VENTANA(), callback: r => alEntrar(r) }); }          // Google pide iniciarlo una sola vez por página
         G.renderButton(caja.firstChild, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', locale: 'es_419', width: Math.min(320, caja.clientWidth) });
       }).catch(x => { if (ab === yo && caja.isConnected) caja.innerHTML = `<p class="nota mal">${e(x.message)}</p>`; });
     }

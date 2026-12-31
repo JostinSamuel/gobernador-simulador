@@ -11,6 +11,46 @@
   let map, listo, vivo = false, nivel = null, cual = null, marcas = [], rotulos = {}, alTocar = () => { }, datos = null, ultimo = null, pad = {};
   const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // ---------- cámara ----------
+  // Cómo se mueve el mapa mientras se juega. 'quieta': decidir no lo mueve; el lugar brilla y un botón ofrece ir. 'suave': solo se desliza si el lugar no se ve, y si se decide muy seguido va únicamente al último. 'cine': vuela a cada lugar.
+  const CAMARAS = ['quieta', 'suave', 'cine'], LEJOS = 13.3, SIN = { top: 0, left: 0, right: 0, bottom: 0 }; let camara = 'quieta', destino = null, halo = null, boton = null, previa = null, yendo = null, relojCam = 0, relojCorte = 0;
+  try { const c = localStorage.getItem('gobernanza-camara'); if (CAMARAS.includes(c)) camara = c; } catch { }
+  const cine = () => camara === 'cine', hueco = () => [(pad.left - pad.right) / 2, (pad.top - pad.bottom) / 2], vista = () => ({ center: map.getCenter(), zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() });
+  const velo = v => { map.getCanvasContainer().style.opacity = v; };
+  function espera() { clearTimeout(relojCam); relojCam = 0; }          // olvida lo que estaba por moverse
+  function suelta() { espera(); if (relojCorte) { clearTimeout(relojCorte); relojCorte = 0; velo(''); } yendo = null; }
+  // Cambia de vista sin recorrer el camino: se funde y aparece en el lugar nuevo
+  function corte(c) { suelta(); map.stop(); yendo = c; const pon = () => { relojCorte = 0; map.jumpTo(c); yendo = null; velo(''); }; if (quieto()) return pon(); velo(0); relojCorte = setTimeout(pon, 190); }
+  function desliza(c, ms) { suelta(); map.easeTo({ ...c, duration: quieto() ? 0 : ms }); }
+  // Centro que deja `pos` en medio de la parte libre del mapa, sin tocar el zoom
+  function hacia(pos) { const p = map.project(pos), h = hueco(), e = map.getContainer(); return map.unproject([p.x - h[0], p.y - h[1]].map((v, i) => Math.max(-4 * e.clientWidth, Math.min(5 * e.clientWidth, v)))); }
+  const pantalla = pos => { const p = map.project(pos), e = map.getContainer(); return { p, W: e.clientWidth, H: e.clientHeight }; };
+  // ¿Se ve ese punto en la parte del mapa que no tapan los paneles?
+  function seVe(pos) { const { p, W, H } = pantalla(pos); return p.x > pad.left + 10 && p.x < W - pad.right - 10 && p.y > Math.min(pad.top, H * .25) + 30 && p.y < H - pad.bottom - 6; }
+  // Va a un punto: si está cerca se desliza a la misma altura; si está a varias pantallas, corta, para que no pase media ciudad por delante
+  function lleva(pos) { const { p, W, H } = pantalla(pos), h = hueco(), d = Math.hypot(p.x - W / 2 - h[0], p.y - H / 2 - h[1]) / Math.max(W, H), c = { center: pos, offset: h, padding: SIN }; if (d > 2.5) return corte(centrado(pos, vista())); desliza(c, 700 + 350 * d); }
+  // jumpTo no acepta desplazamiento: calcula el centro que deja `pos` en medio de la parte libre
+  function centrado(pos, v) { const t = map.transform, h = hueco(), k = 512 * 2 ** v.zoom, b = -v.bearing * Math.PI / 180, x = -h[0], y = -h[1] / Math.cos((v.pitch || 0) * Math.PI / 180), m = maplibregl.MercatorCoordinate.fromLngLat(pos); return { ...v, padding: SIN, center: new maplibregl.MercatorCoordinate(m.x + (x * Math.cos(b) + y * Math.sin(b)) / k, m.y + (-x * Math.sin(b) + y * Math.cos(b)) / k).toLngLat() }; }
+  // Una herramienta, una visita o una ceremonia sí necesitan su propia vista: se recuerda la que había y se devuelve al salir
+  function recuerda() { if (!previa) previa = yendo || vista(); }
+  function devuelve() { if (!previa) return false; const c = previa; previa = null; camara === 'quieta' ? corte(c) : desliza(c, 800); return true; }
+  function enfoca(pos) {
+    destino = pos || null; if (halo) { halo.remove(); halo = null; }
+    if (destino) { const el = document.createElement('div'); el.className = 'halo'; el.innerHTML = '<i></i>'; halo = new maplibregl.Marker({ element: el }).setLngLat(destino).addTo(map); } ofrece();
+  }
+  // El botón sale si el lugar no se ve, o si el mapa está tan lejos que no se distingue
+  function ofrece() {
+    if (!boton) return; if (!destino || modo || cine() || relojCam || relojCorte) { boton.hidden = true; return; } const ve = seVe(destino), lejos = map.getZoom() < LEJOS; boton.hidden = ve && !lejos; if (boton.hidden) return;
+    const { p, W, H } = pantalla(destino), h = hueco(); boton.querySelector('span').textContent = ve ? 'Acercar el mapa' : 'Ver en el mapa'; boton.querySelector('svg').style.rotate = ve ? '0deg' : Math.round(Math.atan2(p.y - H / 2 - h[1], p.x - W / 2 - h[0]) * 180 / Math.PI + 90) + 'deg';
+  }
+  // Ir porque el jugador lo pidió
+  function ve(pos) { if (map.getZoom() >= LEJOS) return seVe(pos) || lleva(pos); suelta(); vuelo(pos); }
+  function ponCamara(c) { if (!CAMARAS.includes(c)) return; camara = c; try { localStorage.setItem('gobernanza-camara', c); } catch { } if (!vivo) return; previa = null; espera(); enfoca(null); }
+  function creaBoton(el) {
+    boton = document.createElement('button'); boton.type = 'button'; boton.id = 'vermapa'; boton.hidden = true; boton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3l8 9h-5v9H9v-9H4z"/></svg><span></span>'; boton.addEventListener('click', () => destino && ve(destino)); el.after(boton);
+    map.on('moveend', ofrece); map.on('movestart', e => { boton.hidden = true; if (e.originalEvent) espera(); });
+  }
+
   function init(el, toca) {
     alTocar = toca; el = document.getElementById(el);
     try {
@@ -18,7 +58,7 @@
         style: { version: 8, sources: {}, layers: [{ id: 'fondo', type: 'background', paint: { 'background-color': '#eadcbf' } }] } });
       vivo = true; ALTURA.inicia(map); const lejos = () => el.classList.toggle('lejos', nivel === 'distrito' ? map.getZoom() < 13.3 : map.getZoom() < 5.4); map.on('zoom', lejos); map.on('idle', lejos); map.on('moveend', () => { relieve(); sigueCiudad(); }); map.on('render', ALTURA.apoya); listo = new Promise(r => map.once('load', r)); map.on('styleimagemissing', e => dibujaNombre(e.id)); map.on('error', e => /abort/i.test(e.error && e.error.message) || console.warn('mapa', e.error && e.error.message));
       map.on('click', e => { if (modo) return modo.punto ? modo.punto([e.lngLat.lng, e.lngLat.lat], 78271.5 * Math.cos(e.lngLat.lat * Math.PI / 180) / 2 ** map.getZoom()) : tocaCuadra(e.point, true); const c = ['zonas', 'miembros'].filter(l => map.getLayer(l)); if (!c.length) return; const f = map.queryRenderedFeatures(e.point, { layers: c })[0]; if (f && f.properties.id && f.properties.id !== 'morro') alTocar(f.properties.id); });
-      escuchaPincel();
+      escuchaPincel(); creaBoton(el);
     } catch (e) { vivo = false; el.classList.add('sinmapa'); console.warn('Sin WebGL', e.message); }
     return vivo;
   }
@@ -72,17 +112,17 @@
   }
   // Entra o sale del modo de elegir. Se mira desde arriba y con los edificios casi transparentes, para que no tapen las calles.
   function calles(m, l) {
-    if (!vivo) { modo = m; return; } if (!m && !modo) return; const antes = modo; modo = m; pincel = false; map.doubleClickZoom[m ? 'disable' : 'enable'](); map.dragPan.enable(); map.getCanvas().style.cursor = m ? 'pointer' : '';
+    if (!vivo) { modo = m; return; } if (!m && !modo) return; const antes = modo; modo = m; pincel = false; map.doubleClickZoom[m ? 'disable' : 'enable'](); map.dragPan.enable(); map.getCanvas().style.cursor = m ? 'pointer' : ''; if (!cine()) { if (m) { espera(); enfoca(null); } else devuelve(); }
     CIUDAD.aclara(m ? .22 : 1); pistas(!!m); rotulosVisibles(!m);
     for (const c of ['cuadras-toque', 'cuadras-elegidas']) if (map.getLayer(c)) map.removeLayer(c); if (!m || !map.getSource('cuadras')) return;
     if (!m.punto) {
     map.addLayer({ id: 'cuadras-elegidas', type: 'line', source: 'cuadras', layout: { 'line-cap': 'round', 'line-join': 'round' }, filter: ['in', ['get', 'i'], ['literal', []]], paint: { 'line-color': '#c2185b', 'line-width': esc(4, 15) } });
     map.addLayer({ id: 'cuadras-toque', type: 'line', source: 'cuadras', filter: ['all', ['==', ['get', 'z'], m.z], ['in', ['get', 'e'], ['literal', ['t', 'h', 'b']]]], paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': esc(6, 20) } });
     }
-    if (!antes || antes.z !== m.z) { const x = m.caja, q = m.abierto ? 26 : 0, c = x && map.cameraForBounds(x, { padding: { top: pad.top + q, left: pad.left + q, right: pad.right + q, bottom: pad.bottom + q }, bearing: 0 }); if (c && m.abierto) map.easeTo({ center: c.center, zoom: c.zoom, padding: { top: 0, left: 0, right: 0, bottom: 0 }, pitch: 0, bearing: 0, duration: quieto() ? 0 : 900 }); else if (c) map.easeTo({ center: m.centro, zoom: Math.max(c.zoom, 15.2), offset: [(pad.left - pad.right) / 2, (pad.top - pad.bottom) / 2], pitch: 0, bearing: 0, duration: quieto() ? 0 : 900 }); }
+    if (!antes || antes.z !== m.z) { const x = m.caja, q = m.abierto ? 26 : 0, c = x && map.cameraForBounds(x, { padding: { top: pad.top + q, left: pad.left + q, right: pad.right + q, bottom: pad.bottom + q }, bearing: 0 }); if (c && !cine()) recuerda(); if (c) { const a = m.abierto ? { center: c.center, zoom: c.zoom, pitch: 0, bearing: 0 } : { center: m.centro, zoom: Math.max(c.zoom, 15.2), pitch: 0, bearing: 0 }; if (camara === 'quieta') corte(m.abierto ? { ...a, padding: SIN } : centrado(m.centro, a)); else desliza({ ...a, padding: SIN, ...(m.abierto ? {} : { offset: hueco() }) }, 900); } }
   }
   // Mueve el mapa para que se vea completo lo elegido, sin acercarse de más
-  function centra(ps) { if (!vivo || !ps.length) return; const c = map.cameraForBounds(ps.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(ps[0], ps[0])), { padding: { top: pad.top + 30, left: pad.left + 30, right: pad.right + 30, bottom: pad.bottom + 30 }, bearing: 0 }); if (c) map.easeTo({ center: c.center, zoom: Math.min(c.zoom, map.getZoom()), padding: { top: 0, left: 0, right: 0, bottom: 0 }, duration: quieto() ? 0 : 600 }); }
+  function centra(ps) { if (!vivo || !ps.length || !cine() && ps.every(seVe)) return; suelta(); const c = map.cameraForBounds(ps.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(ps[0], ps[0])), { padding: { top: pad.top + 30, left: pad.left + 30, right: pad.right + 30, bottom: pad.bottom + 30 }, bearing: 0 }); if (c) map.easeTo({ center: c.center, zoom: Math.min(c.zoom, map.getZoom()), padding: { top: 0, left: 0, right: 0, bottom: 0 }, duration: quieto() ? 0 : 600 }); }
   const elegidas = ids => vivo && map.getLayer('cuadras-elegidas') && map.setFilter('cuadras-elegidas', ['in', ['get', 'i'], ['literal', ids]]);
   function ponPincel(v) { pincel = v; if (vivo) { map.dragPan[v ? 'disable' : 'enable'](); map.getCanvas().style.cursor = v ? 'crosshair' : 'pointer'; } }
   // Con el pincel, arrastrar elige todas las cuadras por donde pasa el dedo. Con dos dedos se sigue moviendo el mapa.
@@ -92,6 +132,7 @@
   }
   const src = (id, d) => map.getSource(id) ? map.getSource(id).setData(d) : map.addSource(id, { type: 'geojson', data: d, tolerance: .2 });
   function limpia() {
+    suelta(); previa = null; enfoca(null);
     modo = null; firmaCu = ''; clearInterval(relojCu);
     if (g.VIDA) VIDA.para(); if (map.getLayer('vida')) map.removeLayer('vida'); CIUDAD.quita(); ALTURA.quita();      // getStyle() no lista las capas propias
     for (const l of map.getStyle().layers.slice().reverse()) if (l.id !== 'fondo') map.removeLayer(l.id);
@@ -237,11 +278,13 @@
     const s = Object.values(datos.sitios), mu = s.flatMap(x => x.muni || [])[0]; if (mu) return mu[1]; const l = habitado(), med = i => l.map(p => p[i]).sort((a, b) => a - b)[l.length >> 1], x = med(0), y = med(1); return l.slice().sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))[0];
   }
   // todo: el distrito completo. Si no, en el distrito se queda en la ciudad.
-  function encuadra(t = 1400, todo = false) { if (modo || !vivo || !nivel || nivel === 'distrito' && !datos) return;
+  // como: nada si el juego quiere acomodar la vista (solo lo hace la cámara cinemática), 'pide' si lo tocó el jugador, 'fija' al empezar un cargo.
+  function encuadra(t = 1400, todo = false, como = '') { if (modo || !vivo || !nivel || nivel === 'distrito' && !datos) return;
+    if (!cine()) { enfoca(null); if (!como) { espera(); return devuelve(); } previa = null; if (como === 'fija' && camara === 'quieta') t = 0; } suelta();
     if (nivel === 'distrito' && !todo) { const m = innerWidth <= 860; return map.easeTo({ center: corazon(), zoom: m ? 15.6 : 15.7, pitch: m ? 46 : 50, bearing: (datos.meta.giro || [-24, -50])[m ? 1 : 0], padding: { top: 0, left: 0, right: 0, bottom: 0 }, offset: [(pad.left - pad.right) / 2, (pad.top - pad.bottom) / 2], duration: quieto() ? 0 : t }); } const D = nivel === 'distrito', m = innerWidth <= 860, v = { pitch: D ? (m ? 40 : 50) : nivel === 'pais' ? 0 : 25, bearing: D ? (datos.meta.giro || [-24, -50])[m ? 1 : 0] : 0 }, propio = D && !m, c = propio ? ajusta(habitado(), v.pitch, v.bearing) : map.cameraForBounds(D ? datos.meta.caja : CAJA[nivel], { padding: pad, bearing: v.bearing }); if (c) map.easeTo({ ...c, ...v, padding: { top: 0, left: 0, right: 0, bottom: 0 }, zoom: c.zoom + (D && !propio ? datos.meta.zoom ?? .25 : 0), duration: quieto() ? 0 : t }); }
   async function abre(N) { if (!vivo || cual === N.fuente) return; const antes = [nivel, cual]; cual = N.fuente; ultimo = null;
     try { nivel = N.id; await (N.id === 'distrito' ? distrito(N) : grande(N)); } catch (e) { if (cual === N.fuente) [nivel, cual] = antes; throw e; }
-    if (cual !== N.fuente) return; encuadra(0, true); if (ultimo) pinta(ultimo); }
+    if (cual !== N.fuente) return; encuadra(0, true, 'fija'); if (ultimo) pinta(ultimo); }
   // vals: {zona: 0..100}
   function pinta(vals) {
     ultimo = vals; if (!vivo) return;
@@ -259,12 +302,19 @@
     map.getSource('nuevas').setData(FC(l.flatMap(o => { const v = ((datos.sitios[o.z] || {}).via || []).find(x => x[0] === o.lugar); return v ? [F({ type: 'MultiLineString', coordinates: v[2] }, { e: o.lista ? 'lista' : 'obra' })] : []; })));
   }
   const elige = id => vivo && map.getLayer('elegida') && map.setFilter('elegida', ['==', ['get', 'id'], id || '']);
-  function vuela(pos) { if (vivo && pos && map.getSource('miembros')) ALTURA.pon(); if (vivo && pos) map[quieto() ? 'easeTo' : 'flyTo']({ center: pos, padding: { top: 0, left: 0, right: 0, bottom: 0 }, offset: [(pad.left - pad.right) / 2, (pad.top - pad.bottom) / 2], zoom: 15.6, ...(nivel === 'distrito' ? {} : { pitch: innerWidth <= 860 ? 46 : 50, bearing: -24 }), duration: quieto() ? 0 : nivel === 'distrito' ? 1100 : 2400 }); }
-  function entra(pos) { if (vivo && pos) map[quieto() ? 'jumpTo' : 'flyTo']({ center: pos, padding: { top: 0, left: 0, right: 0, bottom: 0 }, offset: [(pad.left - pad.right) / 2, (pad.top - pad.bottom) / 2], zoom: innerWidth <= 860 ? 17.9 : 18.5, pitch: 54, duration: 2200 }); }
+  // Lleva la atención a un lugar. pide: el jugador tocó algo para ir a verlo.
+  function vuela(pos, pide) {
+    if (!vivo) return; if (cine()) return pos && vuelo(pos); const volvio = devuelve(); espera(); enfoca(pos); if (!pos || volvio) return; if (pide) return ve(pos);
+    if (camara === 'suave' && !seVe(pos)) { relojCam = setTimeout(() => { relojCam = 0; if (destino === pos && !seVe(pos)) lleva(pos); else ofrece(); }, 450); ofrece(); }
+  }
+  function vuelo(pos) { suelta(); if (vivo && pos && map.getSource('miembros')) ALTURA.pon(); if (vivo && pos) map[quieto() ? 'easeTo' : 'flyTo']({ center: pos, padding: { top: 0, left: 0, right: 0, bottom: 0 }, offset: [(pad.left - pad.right) / 2, (pad.top - pad.bottom) / 2], zoom: 15.6, ...(nivel === 'distrito' ? {} : { pitch: innerWidth <= 860 ? 46 : 50, bearing: -24 }), duration: quieto() ? 0 : nivel === 'distrito' ? 1100 : 2400 }); }
+  // Entrar a un lugar: hasta el nivel de la calle
+  function entra(pos) { if (vivo && pos && !cine()) { espera(); enfoca(null); recuerda(); const v = { zoom: innerWidth <= 860 ? 17.9 : 18.5, pitch: 54, bearing: map.getBearing() }; return camara === 'quieta' ? corte(centrado(pos, v)) : desliza({ ...v, center: pos, padding: SIN, offset: hueco() }, 1600); }
+    if (vivo && pos) map[quieto() ? 'jumpTo' : 'flyTo']({ center: pos, padding: { top: 0, left: 0, right: 0, bottom: 0 }, offset: [(pad.left - pad.right) / 2, (pad.top - pad.bottom) / 2], zoom: innerWidth <= 860 ? 17.9 : 18.5, pitch: 54, duration: 2200 }); }
   function votos(l) { if (!vivo || !map.getLayer('miembros')) return; map.setPaintProperty('miembros', 'fill-opacity', .72); map.setPaintProperty('miembros', 'fill-color', l.length ? ['match', ['get', 'n'], ...l.flatMap(x => [x.n, x.v > 50 ? (x.v > 58 ? '#c2185b' : '#e8629a') : (x.v < 42 ? '#4b5f6b' : '#8b9ca6')]), '#fff6e2'] : '#fff6e2'); }
   function salta(id, txt, bueno) { const r = rotulos[id]; if (!r) return; const m = document.createElement('em'); m.textContent = txt; m.className = bueno ? 'gana' : 'pierde'; if (!bueno) m.classList.add('cae'); r.el.append(m); setTimeout(() => m.remove(), 3200); }
   const rotulosVisibles = v => { for (const k in rotulos) rotulos[k].el.hidden = !v; };
   // Suma algo a la etiqueta de cada zona, como cuántas patrullas tiene. Sin `v`, lo quita.
   function junto(v) { for (const k in rotulos) { const el = rotulos[k].el; let u = el.querySelector('u'); if (!v || !v[k]) { if (u) u.remove(); continue; } if (!u) { u = document.createElement('u'); el.append(u); } u.className = v[k].mal ? 'mal' : ''; u.innerHTML = v[k].html; } }
-  g.MAPA = { junto, recorre, lamina, centra, cuadras, asfalta, calles, elegidas, pincel: ponPincel, init, abre, pinta, marca, vias, vuela, entra, elige, votos, salta, encuadra, color, rotulosVisibles, margen: p => { pad = p; if (vivo) map.resize(); }, lee, get vivo() { return vivo; }, get map() { return map; } };
+  g.MAPA = { junto, recorre, lamina, centra, cuadras, asfalta, calles, elegidas, pincel: ponPincel, init, abre, pinta, marca, vias, vuela, entra, elige, votos, salta, encuadra, color, rotulosVisibles, margen: p => { pad = p; if (vivo) { map.resize(); ofrece(); } }, ponCamara, get camara() { return camara; }, lee, get vivo() { return vivo; }, get map() { return map; } };
 })(globalThis);

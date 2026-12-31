@@ -240,7 +240,7 @@
   function late() {
     clearTimeout(cuadro); if (!capa || !listo || !on || quieto()) return; const t0 = performance.now(), dormido = document.hidden || !escena && t0 - toque > 90000 || D.hechos && map.getZoom() < CIUDAD.DESDE;
     if (dormido) { cuadro = setTimeout(late, 700); ultimo = 0; return; }
-    if (escena && !quieto() && !map.isMoving() && t0 - toque > 2500) map.easeTo({ bearing: map.getBearing() + .12 * 30 / fps, around: escena.pos, duration: 0 });
+    if (escena && MAPA.camara === 'cine' && !quieto() && !map.isMoving() && t0 - toque > 2500) map.easeTo({ bearing: map.getBearing() + .12 * 30 / fps, around: escena.pos, duration: 0 });
     map.once('render', () => {
       const d = performance.now() - t0; lentos = lentos * .92 + d * .08; if (lentos > 1000 / fps * 1.1) { if (fps > 14) { fps = fps > 24 ? 20 : 13; lentos = 0; } else if (carga > .35) { carga *= .7; lentos = 0; } }
       cuadro = setTimeout(late, Math.max(4, 1000 / fps - d));
