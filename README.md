@@ -104,6 +104,7 @@ Para jurar con la voz necesitas un navegador con reconocimiento de voz, como Chr
 | `api/cuenta.js` | El servicio de cuentas. Vercel lo publica en `/api/cuenta`. |
 | `cuenta/google.js` | Comprueba el pase firmado por Google. |
 | `privacidad.html` | Qué se guarda y cómo borrarlo. Cámbiala si guardas algo más. |
+| `/_vercel/insights/script.js` | Cuenta las visitas (Vercel Web Analytics). Lo pone Vercel al publicar; no está en la carpeta ni necesita `npm`. Si creas otra página, copia las dos etiquetas de `index.html`. |
 | `ranking/falso.js` | La base de mentira que usa `npm start`. |
 | `js/fotos.js` | Las fotos de cada obra inaugurada y el álbum que las muestra. |
 | `js/firma.js` | La firma que dibujas en cada resolución. Se guarda solo en tu navegador. |
